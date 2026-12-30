@@ -5,6 +5,7 @@ import {
   createAnalysisForProject,
   getAnalysesForProject,
   getAnalysisById,
+  verifyAnalysisEvidence,
   type AnalysisWithProjectResult,
   type CreateAnalysisResult,
 } from '../services/analysis.service';
@@ -73,6 +74,26 @@ export async function getProjectAnalysesController(
     const userId = requireUserId(req);
     const projectId = String(req.params.projectId ?? '');
     const result = await getAnalysesForProject(userId, projectId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifyAnalysisController(
+  req: Request,
+  res: Response<ApiResponse<AnalysisWithProjectResult>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await verifyAnalysisEvidence(userId, analysisId);
 
     res.status(200).json({
       success: true,

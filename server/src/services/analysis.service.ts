@@ -3,6 +3,7 @@ import { getDatabaseStatus } from '../config/database';
 import { Analysis, toAnalysisDTO, type IAnalysisDTO } from '../models/analysis.model';
 import { Project, toProjectDTO, type ProjectDTO } from '../models/project.model';
 import { ApiError } from '../utils/apiError';
+import { verifyAllRequirements } from './evidenceVerification.service';
 import { ingestClientRequest } from './requestIngestion.service';
 import { extractCandidateRequirements } from './requirementExtraction.service';
 
@@ -142,5 +143,57 @@ export async function getAnalysesForProject(
   return {
     project: toProjectDTO(project),
     analyses: analyses.map(toAnalysisDTO),
+  };
+}
+
+/**
+ * Verifies every candidate requirement in an existing owned Analysis against its
+ * verbatim originalRequest and persists updated verification fields without duplicating records.
+ */
+export async function verifyAnalysisEvidence(
+  userId: string,
+  analysisId: string
+): Promise<AnalysisWithProjectResult> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({
+    _id: analysisId,
+    userId: ownerId,
+  });
+
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  // Convert Mongoose subdocuments to plain objects before enriching them
+  const plainRequirements = analysis.requirements.map((req) => ({
+    title: req.title,
+    description: req.description,
+    category: req.category,
+    status: req.status,
+    sourceEvidence: req.sourceEvidence,
+    verificationReason: req.verificationReason,
+    ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
+  }));
+
+  const verifiedRequirements = verifyAllRequirements(
+    plainRequirements,
+    analysis.originalRequest
+  );
+
+  analysis.requirements = verifiedRequirements;
+  analysis.markModified('requirements');
+  await analysis.save();
+
+  const project = await Project.findOne({
+    _id: analysis.projectId,
+    userId: ownerId,
+  });
+
+  return {
+    analysis: toAnalysisDTO(analysis),
+    project: project ? toProjectDTO(project) : null,
   };
 }

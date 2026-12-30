@@ -6,6 +6,14 @@ export type RequirementStatus = (typeof REQUIREMENT_STATUSES)[number];
 export const ANALYSIS_STATUSES = ['Pending', 'Completed', 'Failed'] as const;
 export type AnalysisStatus = (typeof ANALYSIS_STATUSES)[number];
 
+export const VERIFICATION_STATUSES = [
+  'Verified',
+  'Needs Review',
+  'Unsupported',
+  'Contradictory',
+] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
 export interface IRequirementRecord {
   title: string;
   description: string;
@@ -14,6 +22,13 @@ export interface IRequirementRecord {
   sourceEvidence: string;
   verificationReason: string;
   confidence?: number;
+  // Evidence verification engine fields (separate from classification `status`)
+  isEvidenceValid?: boolean;
+  isMeaningSupported?: boolean;
+  isTentative?: boolean;
+  containsNegation?: boolean;
+  hasContradiction?: boolean;
+  verificationStatus?: VerificationStatus;
 }
 
 export interface IClarificationQuestion {
@@ -93,6 +108,28 @@ export const requirementSchema = new Schema<IRequirementRecord>(
       type: Number,
       min: [0, 'Confidence must be between 0 and 1'],
       max: [1, 'Confidence must be between 0 and 1'],
+    },
+    isEvidenceValid: {
+      type: Boolean,
+    },
+    isMeaningSupported: {
+      type: Boolean,
+    },
+    isTentative: {
+      type: Boolean,
+    },
+    containsNegation: {
+      type: Boolean,
+    },
+    hasContradiction: {
+      type: Boolean,
+    },
+    verificationStatus: {
+      type: String,
+      enum: {
+        values: VERIFICATION_STATUSES,
+        message: 'Verification status must be Verified, Needs Review, Unsupported, or Contradictory',
+      },
     },
   },
   { _id: false }
@@ -222,6 +259,12 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       sourceEvidence: req.sourceEvidence,
       verificationReason: req.verificationReason,
       ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
+      ...(req.isEvidenceValid !== undefined ? { isEvidenceValid: req.isEvidenceValid } : {}),
+      ...(req.isMeaningSupported !== undefined ? { isMeaningSupported: req.isMeaningSupported } : {}),
+      ...(req.isTentative !== undefined ? { isTentative: req.isTentative } : {}),
+      ...(req.containsNegation !== undefined ? { containsNegation: req.containsNegation } : {}),
+      ...(req.hasContradiction !== undefined ? { hasContradiction: req.hasContradiction } : {}),
+      ...(req.verificationStatus !== undefined ? { verificationStatus: req.verificationStatus } : {}),
     })),
     confirmedCount: analysis.confirmedCount,
     unclearCount: analysis.unclearCount,

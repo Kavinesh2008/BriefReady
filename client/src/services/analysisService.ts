@@ -41,3 +41,14 @@ export function getProjectAnalyses(
     }
   );
 }
+
+export function verifyAnalysisEvidence(
+  analysisId: string
+): Promise<ApiResponse<AnalysisWithProjectResponse>> {
+  return apiRequest<AnalysisWithProjectResponse>(
+    `/analyses/${encodeURIComponent(analysisId)}/verify`,
+    {
+      method: 'POST',
+    }
+  );
+}

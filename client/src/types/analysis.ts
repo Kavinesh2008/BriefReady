@@ -2,6 +2,7 @@ import type { ProjectRecord } from './project';
 
 export type RequirementStatus = 'Confirmed' | 'Unclear' | 'Missing';
 export type AnalysisStatus = 'Pending' | 'Completed' | 'Failed';
+export type VerificationStatus = 'Verified' | 'Needs Review' | 'Unsupported' | 'Contradictory';
 
 export interface RequirementRecord {
   title: string;
@@ -11,6 +12,13 @@ export interface RequirementRecord {
   sourceEvidence: string;
   verificationReason: string;
   confidence?: number;
+  // Evidence verification engine fields (separate from classification `status`)
+  isEvidenceValid?: boolean;
+  isMeaningSupported?: boolean;
+  isTentative?: boolean;
+  containsNegation?: boolean;
+  hasContradiction?: boolean;
+  verificationStatus?: VerificationStatus;
 }
 
 export interface ClarificationQuestion {
