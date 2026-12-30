@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import {
   classifyAnalysisController,
+  generateBriefController,
   generateQuestionsController,
   getAnalysisByIdController,
+  getBriefController,
   getQuestionsController,
   projectCoverageController,
+  updateBriefController,
   updateQuestionController,
   verifyAnalysisController,
 } from '../controllers/analysis.controller';
@@ -20,5 +23,8 @@ analysisRouter.post('/:analysisId/coverage', projectCoverageController);
 analysisRouter.post('/:analysisId/questions', generateQuestionsController);
 analysisRouter.get('/:analysisId/questions', getQuestionsController);
 analysisRouter.patch('/:analysisId/questions/:questionId', updateQuestionController);
+analysisRouter.post('/:analysisId/brief', generateBriefController);
+analysisRouter.get('/:analysisId/brief', getBriefController);
+analysisRouter.patch('/:analysisId/brief', updateBriefController);
 
 export { analysisRouter };

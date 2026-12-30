@@ -5,13 +5,17 @@ import {
   checkAnalysisProjectCoverage,
   classifyAnalysisRequirements,
   createAnalysisForProject,
+  generateAnalysisBrief,
   generateAnalysisQuestions,
   getAnalysesForProject,
+  getAnalysisBrief,
   getAnalysisById,
   getAnalysisQuestions,
+  updateAnalysisBrief,
   updateAnalysisQuestion,
   verifyAnalysisEvidence,
   type AnalysisWithProjectResult,
+  type BriefResponsePayload,
   type CoverageAnalysisResult,
   type CreateAnalysisResult,
 } from '../services/analysis.service';
@@ -209,6 +213,71 @@ export async function updateQuestionController(
       question: typeof req.body.question === 'string' ? req.body.question : undefined,
       status: typeof req.body.status === 'string' ? req.body.status : undefined,
     });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function generateBriefController(
+  req: Request,
+  res: Response<ApiResponse<BriefResponsePayload>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await generateAnalysisBrief(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getBriefController(
+  req: Request,
+  res: Response<ApiResponse<BriefResponsePayload>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await getAnalysisBrief(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateBriefController(
+  req: Request,
+  res: Response<ApiResponse<BriefResponsePayload>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    if (!isRecord(req.body)) {
+      throw new ApiError(400, 'Invalid request body.', 'VALIDATION_ERROR');
+    }
+
+    const patch = req.body.briefSections ?? req.body;
+    const result = await updateAnalysisBrief(userId, analysisId, patch);
 
     res.status(200).json({
       success: true,

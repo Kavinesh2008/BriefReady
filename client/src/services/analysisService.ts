@@ -2,9 +2,11 @@ import type { ApiResponse } from '@/types/api';
 import type {
   AnalysisRecord,
   AnalysisWithProjectResponse,
+  BriefResponsePayload,
   ClarificationQuestion,
   CoverageAnalysisResponse,
   CreateAnalysisResponse,
+  ProjectBriefSections,
   QuestionStatus,
 } from '@/types/analysis';
 import type { ProjectRecord } from '@/types/project';
@@ -110,6 +112,41 @@ export function updateAnalysisQuestion(
     {
       method: 'PATCH',
       body: JSON.stringify(updates),
+    }
+  );
+}
+
+export function generateProjectBrief(
+  analysisId: string
+): Promise<ApiResponse<BriefResponsePayload>> {
+  return apiRequest<BriefResponsePayload>(
+    `/analyses/${encodeURIComponent(analysisId)}/brief`,
+    {
+      method: 'POST',
+    }
+  );
+}
+
+export function getProjectBrief(
+  analysisId: string
+): Promise<ApiResponse<BriefResponsePayload>> {
+  return apiRequest<BriefResponsePayload>(
+    `/analyses/${encodeURIComponent(analysisId)}/brief`,
+    {
+      method: 'GET',
+    }
+  );
+}
+
+export function updateProjectBrief(
+  analysisId: string,
+  briefSections: Partial<ProjectBriefSections>
+): Promise<ApiResponse<BriefResponsePayload>> {
+  return apiRequest<BriefResponsePayload>(
+    `/analyses/${encodeURIComponent(analysisId)}/brief`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ briefSections }),
     }
   );
 }

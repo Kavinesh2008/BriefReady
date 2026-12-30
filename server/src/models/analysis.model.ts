@@ -104,6 +104,55 @@ export interface ICoverageSummary {
   notApplicableCount: number;
 }
 
+export const BRIEF_STATUSES = ['Draft', 'Generated', 'Edited'] as const;
+export type BriefStatus = (typeof BRIEF_STATUSES)[number];
+
+export interface IProjectBriefSections {
+  projectOverview: {
+    projectName: string;
+    projectCategory: string;
+    summary: string;
+    objective: string;
+  };
+  confirmedScope: Array<{
+    title: string;
+    description: string;
+    sourceEvidence: string;
+  }>;
+  unclearRequirements: Array<{
+    title: string;
+    explanation: string;
+    sourceEvidence: string;
+    relatedQuestions: string[];
+  }>;
+  missingDecisions: Array<{
+    title: string;
+    priority: DecisionPriority;
+    suggestedClarification: string;
+  }>;
+  deliverables: string[];
+  responsibilities: {
+    client: string;
+    developer: string;
+  };
+  constraintsAndDependencies: {
+    technical: string;
+    timeline: string;
+    externalDependencies: string;
+  };
+  clarificationChecklist: Array<{
+    question: string;
+    priority: DecisionPriority;
+    status: QuestionStatus;
+  }>;
+  acceptanceCriteria: string;
+  scopeNotes: {
+    tentativeFeatures: string[];
+    contradictions: string[];
+    assumptionsForReview: string;
+  };
+}
+
 export interface IAnalysis {
   projectId: Types.ObjectId;
   userId: Types.ObjectId;
@@ -118,6 +167,11 @@ export interface IAnalysis {
   missingCount: number;
   clarificationQuestions: IClarificationQuestion[];
   generatedBrief: string;
+  briefSections?: IProjectBriefSections | null;
+  briefVersion: number;
+  briefStatus: BriefStatus;
+  lastGeneratedAt?: Date;
+  lastEditedAt?: Date;
   analysisStatus: AnalysisStatus;
   classifiedAt?: Date;
   createdAt: Date;
@@ -428,6 +482,26 @@ const analysisSchema = new Schema<IAnalysisDocument>(
       default: '',
       maxlength: [50000, 'Generated brief must be 50,000 characters or fewer'],
     },
+    briefSections: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+    briefVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    briefStatus: {
+      type: String,
+      enum: BRIEF_STATUSES,
+      default: 'Draft',
+    },
+    lastGeneratedAt: {
+      type: Date,
+    },
+    lastEditedAt: {
+      type: Date,
+    },
     analysisStatus: {
       type: String,
       enum: {
@@ -464,6 +538,11 @@ export interface IAnalysisDTO {
   missingCount: number;
   clarificationQuestions: IClarificationQuestionDTO[];
   generatedBrief: string;
+  briefSections: IProjectBriefSections | null;
+  briefVersion: number;
+  briefStatus: BriefStatus;
+  lastGeneratedAt?: string;
+  lastEditedAt?: string;
   analysisStatus: AnalysisStatus;
   classifiedAt?: string;
   createdAt: string;
@@ -544,6 +623,15 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       toClarificationQuestionDTO
     ),
     generatedBrief: analysis.generatedBrief,
+    briefSections: (analysis.briefSections as IProjectBriefSections | null) ?? null,
+    briefVersion: analysis.briefVersion ?? 0,
+    briefStatus: analysis.briefStatus ?? 'Draft',
+    ...(analysis.lastGeneratedAt
+      ? { lastGeneratedAt: analysis.lastGeneratedAt.toISOString() }
+      : {}),
+    ...(analysis.lastEditedAt
+      ? { lastEditedAt: analysis.lastEditedAt.toISOString() }
+      : {}),
     analysisStatus: analysis.analysisStatus,
     ...(analysis.classifiedAt ? { classifiedAt: analysis.classifiedAt.toISOString() } : {}),
     createdAt: analysis.createdAt.toISOString(),

@@ -5,15 +5,22 @@ import {
   QUESTION_STATUSES,
   toAnalysisDTO,
   toClarificationQuestionDTO,
+  type BriefStatus,
   type IAnalysisDTO,
   type IClarificationQuestionDTO,
   type ICoverageSummary,
+  type IProjectBriefSections,
   type QuestionStatus,
 } from '../models/analysis.model';
 import { Project, toProjectDTO, type ProjectDTO } from '../models/project.model';
 import { ApiError } from '../utils/apiError';
 import { generateClarificationQuestions } from './clarificationQuestion.service';
 import { verifyAllRequirements } from './evidenceVerification.service';
+import {
+  applyBriefEdits,
+  generateProjectBrief,
+  renderBriefMarkdown,
+} from './projectBrief.service';
 import { evaluateProjectCoverage } from './projectCoverage.service';
 import { ingestClientRequest } from './requestIngestion.service';
 import { classifyRequirements } from './requirementClassification.service';
@@ -460,5 +467,163 @@ export async function updateAnalysisQuestion(
   return {
     question: toClarificationQuestionDTO(target),
     analysis: toAnalysisDTO(analysis),
+  };
+}
+
+export interface BriefResponsePayload {
+  analysis: IAnalysisDTO;
+  brief: {
+    briefSections: IProjectBriefSections | null;
+    generatedBrief: string;
+    briefVersion: number;
+    briefStatus: BriefStatus;
+    lastGeneratedAt?: string;
+    lastEditedAt?: string;
+  };
+}
+
+export async function generateAnalysisBrief(
+  userId: string,
+  analysisId: string
+): Promise<BriefResponsePayload> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const project = await Project.findOne({ _id: analysis.projectId, userId: ownerId });
+
+  const { briefSections, generatedBrief } = generateProjectBrief({
+    projectName: project?.name ?? 'Untitled Project',
+    projectCategory: project?.category ?? 'General',
+    projectDescription: project?.description ?? '',
+    originalRequest: analysis.originalRequest,
+    requirements: mapPlainRequirements(analysis),
+    coverageDecisions: (analysis.coverageDecisions ?? []).map((d) => ({
+      decisionTitle: d.decisionTitle,
+      description: d.description,
+      category: d.category,
+      priority: d.priority,
+      coverageStatus: d.coverageStatus,
+      relatedRequirementIds: [...(d.relatedRequirementIds ?? [])],
+      reason: d.reason,
+      suggestedClarification: d.suggestedClarification,
+      isRequiredForProject: d.isRequiredForProject,
+    })),
+    clarificationQuestions: (analysis.clarificationQuestions ?? []).map((q) => ({
+      _id: q._id,
+      question: q.question,
+      description: q.description ?? '',
+      priority: q.priority,
+      category: q.category ?? 'General',
+      reason: q.reason ?? '',
+      relatedRequirementIds: [...(q.relatedRequirementIds ?? [])],
+      relatedDecisionIds: [...(q.relatedDecisionIds ?? [])],
+      sourceEvidence: q.sourceEvidence ?? '',
+      status: q.status ?? 'Pending',
+      createdAt: q.createdAt ?? new Date(),
+    })),
+  });
+
+  const now = new Date();
+  analysis.briefSections = briefSections;
+  analysis.generatedBrief = generatedBrief;
+  analysis.briefVersion = (analysis.briefVersion ?? 0) + 1;
+  analysis.briefStatus = 'Generated';
+  analysis.lastGeneratedAt = now;
+  analysis.markModified('briefSections');
+  await analysis.save();
+
+  const dto = toAnalysisDTO(analysis);
+  return {
+    analysis: dto,
+    brief: {
+      briefSections: dto.briefSections,
+      generatedBrief: dto.generatedBrief,
+      briefVersion: dto.briefVersion,
+      briefStatus: dto.briefStatus,
+      lastGeneratedAt: dto.lastGeneratedAt,
+      lastEditedAt: dto.lastEditedAt,
+    },
+  };
+}
+
+export async function getAnalysisBrief(
+  userId: string,
+  analysisId: string
+): Promise<BriefResponsePayload> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const dto = toAnalysisDTO(analysis);
+  return {
+    analysis: dto,
+    brief: {
+      briefSections: dto.briefSections,
+      generatedBrief: dto.generatedBrief,
+      briefVersion: dto.briefVersion,
+      briefStatus: dto.briefStatus,
+      lastGeneratedAt: dto.lastGeneratedAt,
+      lastEditedAt: dto.lastEditedAt,
+    },
+  };
+}
+
+export async function updateAnalysisBrief(
+  userId: string,
+  analysisId: string,
+  briefSectionsPatch: unknown
+): Promise<BriefResponsePayload> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  if (!analysis.briefSections) {
+    throw new ApiError(
+      400,
+      'Generate a project brief before attempting to edit sections.',
+      'BRIEF_NOT_GENERATED'
+    );
+  }
+
+  const updatedSections = applyBriefEdits(
+    analysis.briefSections as IProjectBriefSections,
+    briefSectionsPatch
+  );
+
+  analysis.briefSections = updatedSections;
+  analysis.generatedBrief = renderBriefMarkdown(updatedSections);
+  analysis.briefVersion = (analysis.briefVersion ?? 0) + 1;
+  analysis.briefStatus = 'Edited';
+  analysis.lastEditedAt = new Date();
+  analysis.markModified('briefSections');
+  await analysis.save();
+
+  const dto = toAnalysisDTO(analysis);
+  return {
+    analysis: dto,
+    brief: {
+      briefSections: dto.briefSections,
+      generatedBrief: dto.generatedBrief,
+      briefVersion: dto.briefVersion,
+      briefStatus: dto.briefStatus,
+      lastGeneratedAt: dto.lastGeneratedAt,
+      lastEditedAt: dto.lastEditedAt,
+    },
   };
 }

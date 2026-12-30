@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ClarificationQuestionsSection } from '@/components/analysis/ClarificationQuestionsSection';
+import { ProjectBriefEditor } from '@/components/analysis/ProjectBriefEditor';
 import { ProjectCoverageSection } from '@/components/analysis/ProjectCoverageSection';
 import {
   EmptyState,
@@ -28,13 +29,16 @@ import {
   checkProjectCoverage,
   classifyAnalysisRequirements,
   generateClarificationQuestions,
+  generateProjectBrief,
   getAnalysisById,
   updateAnalysisQuestion,
+  updateProjectBrief,
   verifyAnalysisEvidence,
 } from '@/services/analysisService';
 import { ApiClientError } from '@/services/apiClient';
 import type {
   AnalysisRecord,
+  ProjectBriefSections,
   QuestionStatus,
   RequirementRecord,
   RequirementStatus,
@@ -84,6 +88,8 @@ export function AnalysisResultPage() {
   const [isClassifying, setIsClassifying] = useState(false);
   const [isCheckingCoverage, setIsCheckingCoverage] = useState(false);
   const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+  const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
+  const [isSavingBrief, setIsSavingBrief] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -205,6 +211,43 @@ export function AnalysisResultPage() {
     if (!analysisId) return;
     const response = await updateAnalysisQuestion(analysisId, questionId, updates);
     setAnalysis(response.data.analysis);
+  };
+
+  const handleGenerateBrief = async () => {
+    if (!analysisId) return;
+    setIsGeneratingBrief(true);
+    setActionError(null);
+    try {
+      const response = await generateProjectBrief(analysisId);
+      setAnalysis(response.data.analysis);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to generate project brief right now.';
+      setActionError(message);
+    } finally {
+      setIsGeneratingBrief(false);
+    }
+  };
+
+  const handleSaveBrief = async (patch: Partial<ProjectBriefSections>) => {
+    if (!analysisId) return;
+    setIsSavingBrief(true);
+    setActionError(null);
+    try {
+      const response = await updateProjectBrief(analysisId, patch);
+      setAnalysis(response.data.analysis);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to save brief changes right now.';
+      setActionError(message);
+      throw err;
+    } finally {
+      setIsSavingBrief(false);
+    }
   };
 
   if (isLoading) {
@@ -557,6 +600,17 @@ export function AnalysisResultPage() {
         isGenerating={isGeneratingQuestions}
         onGenerate={() => void handleGenerateQuestions()}
         onUpdateQuestion={handleUpdateQuestion}
+      />
+
+      {/* Editable Project Brief Workspace */}
+      <ProjectBriefEditor
+        briefSections={analysis.briefSections ?? null}
+        briefVersion={analysis.briefVersion ?? 0}
+        briefStatus={analysis.briefStatus ?? 'Draft'}
+        isGenerating={isGeneratingBrief}
+        isSaving={isSavingBrief}
+        onGenerate={() => void handleGenerateBrief()}
+        onSave={handleSaveBrief}
       />
     </div>
   );

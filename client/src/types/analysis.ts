@@ -71,6 +71,66 @@ export interface CoverageSummary {
   notApplicableCount: number;
 }
 
+export type BriefStatus = 'Draft' | 'Generated' | 'Edited';
+
+export interface ProjectBriefSections {
+  projectOverview: {
+    projectName: string;
+    projectCategory: string;
+    summary: string;
+    objective: string;
+  };
+  confirmedScope: Array<{
+    title: string;
+    description: string;
+    sourceEvidence: string;
+  }>;
+  unclearRequirements: Array<{
+    title: string;
+    explanation: string;
+    sourceEvidence: string;
+    relatedQuestions: string[];
+  }>;
+  missingDecisions: Array<{
+    title: string;
+    priority: DecisionPriority;
+    suggestedClarification: string;
+  }>;
+  deliverables: string[];
+  responsibilities: {
+    client: string;
+    developer: string;
+  };
+  constraintsAndDependencies: {
+    technical: string;
+    timeline: string;
+    externalDependencies: string;
+  };
+  clarificationChecklist: Array<{
+    question: string;
+    priority: DecisionPriority;
+    status: QuestionStatus;
+  }>;
+  acceptanceCriteria: string;
+  scopeNotes: {
+    tentativeFeatures: string[];
+    contradictions: string[];
+    assumptionsForReview: string;
+  };
+}
+
+export interface BriefResponsePayload {
+  analysis: AnalysisRecord;
+  brief: {
+    briefSections: ProjectBriefSections | null;
+    generatedBrief: string;
+    briefVersion: number;
+    briefStatus: BriefStatus;
+    lastGeneratedAt?: string;
+    lastEditedAt?: string;
+  };
+}
+
 export interface AnalysisRecord {
   id: string;
   projectId: string;
@@ -86,6 +146,11 @@ export interface AnalysisRecord {
   missingCount: number;
   clarificationQuestions: ClarificationQuestion[];
   generatedBrief: string;
+  briefSections: ProjectBriefSections | null;
+  briefVersion: number;
+  briefStatus: BriefStatus;
+  lastGeneratedAt?: string;
+  lastEditedAt?: string;
   analysisStatus: AnalysisStatus;
   classifiedAt?: string;
   createdAt: string;
