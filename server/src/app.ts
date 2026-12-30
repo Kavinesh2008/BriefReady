@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors, { type CorsOptions } from 'cors';
 import express, { type Application } from 'express';
 import { env } from './config/env';
@@ -30,6 +31,7 @@ export function createApp(): Application {
   };
 
   app.use(cors(corsOptions));
+  app.use(cookieParser());
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
 

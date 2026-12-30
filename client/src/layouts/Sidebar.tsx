@@ -2,15 +2,17 @@ import {
   FileCheck2,
   FolderKanban,
   LayoutDashboard,
+  LogOut,
   MessageSquareQuote,
   Settings,
   Sparkles,
   UserRound,
   X,
 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
 import { IconButton } from '@/components/ui';
+import { useAuth } from '@/hooks/useAuth';
 
 export interface SidebarNavItem {
   label: string;
@@ -27,12 +29,28 @@ const primaryNavItems: SidebarNavItem[] = [
   { label: 'Settings', to: '/settings', icon: Settings },
 ];
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    onClose();
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -105,16 +123,32 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </ul>
         </nav>
 
-        {/* Bottom Profile Slot — neutral until authentication is added */}
+        {/* Bottom Authenticated User Profile */}
         <div className="shrink-0 border-t border-white/10 p-3.5">
-          <div className="flex items-center gap-3 rounded-xl bg-indigo-900/55 px-3 py-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-violet-600/25 text-violet-200">
-              <UserRound className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-xs font-semibold text-white">Account</p>
-              <p className="truncate text-[11px] text-slate-300/75">Not signed in</p>
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-900/55 px-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-violet-600/35 text-xs font-bold text-white">
+                {user ? getInitials(user.name) : <UserRound className="h-4 w-4" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-xs font-semibold text-white">
+                  {user ? user.name : 'Account'}
+                </p>
+                <p className="truncate text-[11px] text-slate-300/75">
+                  {user ? user.email : 'Not signed in'}
+                </p>
+              </div>
             </div>
+
+            {user && (
+              <IconButton
+                label="Sign out"
+                variant="dark"
+                size="sm"
+                onClick={() => void handleLogout()}
+                icon={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
+              />
+            )}
           </div>
         </div>
       </aside>

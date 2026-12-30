@@ -19,6 +19,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<A
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),

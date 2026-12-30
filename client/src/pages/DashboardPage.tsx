@@ -12,11 +12,13 @@ import {
   StatusBadge,
   type StatusBadgeVariant,
 } from '@/components/ui';
+import { useAuth } from '@/hooks/useAuth';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { useHealthCheck } from '@/hooks/useHealthCheck';
 import { formatTimestamp } from '@/utils/formatters';
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const { metrics, recentProjects, distribution, hasProjectData } = useDashboardData();
   const { health, lastCheckedAt, isLoading, error, refresh } = useHealthCheck();
 
@@ -46,7 +48,7 @@ export function DashboardPage() {
       {/* Page Heading */}
       <SectionHeader
         as="h1"
-        title="Dashboard"
+        title={user ? `Welcome back, ${user.name}` : 'Dashboard'}
         description="Overview of your requirement analyses, project briefs, and verification readiness."
         actions={
           <div className="flex flex-wrap items-center gap-2">
