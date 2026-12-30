@@ -1,12 +1,14 @@
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   FolderKanban,
   Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ProjectFormModal } from '@/components/projects/ProjectFormModal';
 import {
   ConfirmationDialog,
@@ -21,6 +23,7 @@ import {
   StatusBadge,
   type StatusBadgeVariant,
 } from '@/components/ui';
+import { getProjectAnalyses } from '@/services/analysisService';
 import { ApiClientError } from '@/services/apiClient';
 import {
   createProject,
@@ -55,6 +58,7 @@ function formatDate(isoString: string): string {
 }
 
 export function ProjectsPage() {
+  const navigate = useNavigate();
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [pagination, setPagination] = useState<ProjectPagination>({
     page: 1,
@@ -74,8 +78,29 @@ export function ProjectsPage() {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ProjectRecord | null>(null);
 
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<ProjectRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleOpenWorkspace = async (project: ProjectRecord) => {
+    setOpeningId(project.id);
+    setError(null);
+    try {
+      const response = await getProjectAnalyses(project.id);
+      const latest = response.data.analyses[0];
+      if (latest) {
+        navigate(`/analyses/${latest.id}`);
+      } else {
+        navigate('/analysis/new');
+      }
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Unable to open analysis workspace.'
+      );
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   // Debounce search input to avoid excessive API calls
   useEffect(() => {
@@ -294,6 +319,15 @@ export function ProjectsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-1.5">
+                          <SecondaryButton
+                            size="sm"
+                            variant="ghost"
+                            isLoading={openingId === project.id}
+                            onClick={() => void handleOpenWorkspace(project)}
+                            leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                          >
+                            Open
+                          </SecondaryButton>
                           <IconButton
                             label={`Edit ${project.name}`}
                             variant="ghost"

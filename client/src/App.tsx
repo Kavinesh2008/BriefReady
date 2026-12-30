@@ -9,7 +9,8 @@ import { LoginPage } from '@/pages/LoginPage';
 import { NewAnalysisPage } from '@/pages/NewAnalysisPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { RegisterPage } from '@/pages/RegisterPage';
-import { SectionPlaceholderPage } from '@/pages/SectionPlaceholderPage';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { WorkspaceHubPage } from '@/pages/WorkspaceHubPage';
 
 export function App() {
   return (
@@ -80,10 +81,7 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SectionPlaceholderPage
-                    title="Verification Reports"
-                    description="Inspect Confirmed, Unclear, and Missing requirements backed by evidence."
-                  />
+                  <WorkspaceHubPage mode="reports" />
                 </AppLayout>
               </ProtectedRoute>
             }
@@ -93,10 +91,7 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SectionPlaceholderPage
-                    title="Clarification Questions"
-                    description="Review prioritized questions generated from ambiguous or missing requirements."
-                  />
+                  <WorkspaceHubPage mode="questions" />
                 </AppLayout>
               </ProtectedRoute>
             }
@@ -106,10 +101,7 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SectionPlaceholderPage
-                    title="Settings"
-                    description="Configure account, workspace, and application preferences."
-                  />
+                  <SettingsPage />
                 </AppLayout>
               </ProtectedRoute>
             }
