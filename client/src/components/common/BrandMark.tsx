@@ -1,7 +1,7 @@
 export function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-md shadow-violet-600/30 ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 via-violet-600 to-violet-700 text-white shadow-md shadow-violet-700/35 ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">

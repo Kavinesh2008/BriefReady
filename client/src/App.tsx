@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppLayout } from '@/layouts/AppLayout';
+import { AppLayout } from '@/layouts';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { SectionPlaceholderPage } from '@/pages/SectionPlaceholderPage';
 
@@ -51,15 +51,6 @@ export function App() {
               <SectionPlaceholderPage
                 title="Settings"
                 description="Configure account, workspace, and application preferences."
-              />
-            }
-          />
-          <Route
-            path="/help"
-            element={
-              <SectionPlaceholderPage
-                title="Help & Guide"
-                description="Reference guide for BriefReady — Verified Scope Intelligence (VSI)."
               />
             }
           />
