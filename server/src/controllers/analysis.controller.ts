@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { IAnalysisDTO } from '../models/analysis.model';
 import type { ProjectDTO } from '../models/project.model';
 import {
+  classifyAnalysisRequirements,
   createAnalysisForProject,
   getAnalysesForProject,
   getAnalysisById,
@@ -94,6 +95,26 @@ export async function verifyAnalysisController(
     const userId = requireUserId(req);
     const analysisId = String(req.params.analysisId ?? '');
     const result = await verifyAnalysisEvidence(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function classifyAnalysisController(
+  req: Request,
+  res: Response<ApiResponse<AnalysisWithProjectResult>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await classifyAnalysisRequirements(userId, analysisId);
 
     res.status(200).json({
       success: true,

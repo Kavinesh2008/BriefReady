@@ -1,9 +1,11 @@
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Clock,
   FileText,
+  Layers,
   Quote,
   ShieldCheck,
   XCircle,
@@ -20,9 +22,18 @@ import {
   StatusBadge,
   type StatusBadgeVariant,
 } from '@/components/ui';
-import { getAnalysisById, verifyAnalysisEvidence } from '@/services/analysisService';
+import {
+  classifyAnalysisRequirements,
+  getAnalysisById,
+  verifyAnalysisEvidence,
+} from '@/services/analysisService';
 import { ApiClientError } from '@/services/apiClient';
-import type { AnalysisRecord, VerificationStatus } from '@/types/analysis';
+import type {
+  AnalysisRecord,
+  RequirementRecord,
+  RequirementStatus,
+  VerificationStatus,
+} from '@/types/analysis';
 import type { ProjectRecord } from '@/types/project';
 
 function formatTimestamp(isoString: string): string {
@@ -60,10 +71,13 @@ export function AnalysisResultPage() {
 
   const [analysis, setAnalysis] = useState<AnalysisRecord | null>(null);
   const [project, setProject] = useState<ProjectRecord | null>(null);
+  const [activeTab, setActiveTab] = useState<RequirementStatus>('Confirmed');
+
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isClassifying, setIsClassifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadAnalysis = useCallback(async () => {
     if (!analysisId) {
@@ -78,6 +92,9 @@ export function AnalysisResultPage() {
       const response = await getAnalysisById(analysisId);
       setAnalysis(response.data.analysis);
       setProject(response.data.project);
+      if (response.data.analysis.confirmedCount === 0 && response.data.analysis.unclearCount > 0) {
+        setActiveTab('Unclear');
+      }
     } catch (err) {
       const message =
         err instanceof ApiClientError ? err.message : 'Unable to load analysis details.';
@@ -94,21 +111,45 @@ export function AnalysisResultPage() {
   const handleVerifyEvidence = async () => {
     if (!analysisId) return;
     setIsVerifying(true);
-    setVerifyError(null);
+    setActionError(null);
     try {
       const response = await verifyAnalysisEvidence(analysisId);
       setAnalysis(response.data.analysis);
-      if (response.data.project) {
-        setProject(response.data.project);
-      }
+      if (response.data.project) setProject(response.data.project);
     } catch (err) {
       const message =
         err instanceof ApiClientError
           ? err.message
           : 'Unable to run evidence verification right now.';
-      setVerifyError(message);
+      setActionError(message);
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleClassifyRequirements = async () => {
+    if (!analysisId) return;
+    setIsClassifying(true);
+    setActionError(null);
+    try {
+      const response = await classifyAnalysisRequirements(analysisId);
+      setAnalysis(response.data.analysis);
+      if (response.data.project) setProject(response.data.project);
+      if (response.data.analysis.confirmedCount > 0) {
+        setActiveTab('Confirmed');
+      } else if (response.data.analysis.unclearCount > 0) {
+        setActiveTab('Unclear');
+      } else {
+        setActiveTab('Missing');
+      }
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to classify requirements right now.';
+      setActionError(message);
+    } finally {
+      setIsClassifying(false);
     }
   };
 
@@ -117,8 +158,8 @@ export function AnalysisResultPage() {
       <div className="br-card py-12">
         <LoadingState
           size="lg"
-          label="Loading extracted candidates..."
-          description="Retrieving the preserved client request and candidate requirements."
+          label="Loading analysis..."
+          description="Retrieving the preserved client request, verification, and classification results."
         />
       </div>
     );
@@ -147,17 +188,53 @@ export function AnalysisResultPage() {
   const hasVerificationResults = analysis.requirements.some(
     (req) => req.verificationStatus !== undefined
   );
+  const isClassified = Boolean(analysis.classifiedAt);
 
-  const verificationCounts = analysis.requirements.reduce(
-    (acc, req) => {
-      if (req.verificationStatus === 'Verified') acc.verified += 1;
-      if (req.verificationStatus === 'Needs Review') acc.needsReview += 1;
-      if (req.verificationStatus === 'Unsupported') acc.unsupported += 1;
-      if (req.verificationStatus === 'Contradictory') acc.contradictory += 1;
-      return acc;
+  const confirmedItems = analysis.requirements.filter((r) => r.status === 'Confirmed');
+  const unclearItems = analysis.requirements.filter((r) => r.status === 'Unclear');
+  const missingItems = analysis.requirements.filter((r) => r.status === 'Missing');
+
+  const tabItems: Array<{
+    key: RequirementStatus;
+    label: string;
+    count: number;
+    items: RequirementRecord[];
+    tone: string;
+    emptyTitle: string;
+    emptyDesc: string;
+  }> = [
+    {
+      key: 'Confirmed',
+      label: 'Confirmed Requirements',
+      count: confirmedItems.length,
+      items: confirmedItems,
+      tone: 'border-confirmed-500 bg-confirmed-50 text-confirmed-700',
+      emptyTitle: 'No confirmed requirements yet',
+      emptyDesc:
+        'Click Classify Requirements after verifying evidence to promote clear, explicit client requests to Confirmed.',
     },
-    { verified: 0, needsReview: 0, unsupported: 0, contradictory: 0 }
-  );
+    {
+      key: 'Unclear',
+      label: 'Unclear Requirements',
+      count: unclearItems.length,
+      items: unclearItems,
+      tone: 'border-unclear-500 bg-unclear-50 text-unclear-700',
+      emptyTitle: 'No unclear requirements',
+      emptyDesc: 'No tentative, ambiguous, contradictory, or unsupported items remain.',
+    },
+    {
+      key: 'Missing',
+      label: 'Missing Decisions',
+      count: missingItems.length,
+      items: missingItems,
+      tone: 'border-missing-500 bg-missing-50 text-missing-700',
+      emptyTitle: 'No missing decisions flagged',
+      emptyDesc:
+        'Run Classify Requirements to identify necessary project decisions absent from the client request.',
+    },
+  ];
+
+  const currentTab = tabItems.find((t) => t.key === activeTab) ?? tabItems[0];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -174,96 +251,84 @@ export function AnalysisResultPage() {
         <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
           Created {formatTimestamp(analysis.createdAt)}
+          {analysis.classifiedAt && ` • Classified ${formatTimestamp(analysis.classifiedAt)}`}
         </span>
       </div>
 
       <SectionHeader
         as="h1"
-        title={project ? project.name : 'Extracted Candidate Requirements'}
+        title={project ? project.name : 'Analysis Results'}
         description={
           project
-            ? `${project.category} • Evidence verification & candidate review`
-            : 'Evidence verification & candidate review'
+            ? `${project.category} • Evidence verification & three-status classification`
+            : 'Evidence verification & three-status classification'
         }
         actions={
-          <PrimaryButton
-            onClick={() => void handleVerifyEvidence()}
-            isLoading={isVerifying}
-            disabled={analysis.requirements.length === 0}
-            leftIcon={<ShieldCheck className="h-4 w-4" />}
-          >
-            {hasVerificationResults ? 'Re-Verify Evidence' : 'Verify Evidence'}
-          </PrimaryButton>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <SecondaryButton
+              onClick={() => void handleVerifyEvidence()}
+              isLoading={isVerifying}
+              disabled={analysis.requirements.length === 0 || isClassifying}
+              leftIcon={<ShieldCheck className="h-4 w-4" />}
+            >
+              {hasVerificationResults ? 'Re-Verify Evidence' : 'Verify Evidence'}
+            </SecondaryButton>
+            <PrimaryButton
+              onClick={() => void handleClassifyRequirements()}
+              isLoading={isClassifying}
+              disabled={isVerifying}
+              leftIcon={<Layers className="h-4 w-4" />}
+            >
+              {isClassified ? 'Re-Classify' : 'Classify Requirements'}
+            </PrimaryButton>
+          </div>
         }
       />
 
-      {verifyError && (
+      {actionError && (
         <ErrorState
-          title="Verification failed"
-          message={verifyError}
-          onRetry={() => void handleVerifyEvidence()}
+          title="Action failed"
+          message={actionError}
+          onRetry={() => void loadAnalysis()}
         />
       )}
 
-      {/* Summary Banner */}
-      {hasVerificationResults ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="br-card p-4">
-            <StatusBadge
-              variant="confirmed"
-              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-              label="Verified"
-            />
-            <p className="mt-2.5 text-2xl font-bold text-text-primary">
-              {verificationCounts.verified}
-            </p>
-          </div>
-          <div className="br-card p-4">
-            <StatusBadge
-              variant="unclear"
-              icon={<Clock className="h-3.5 w-3.5" />}
-              label="Needs Review"
-            />
-            <p className="mt-2.5 text-2xl font-bold text-text-primary">
-              {verificationCounts.needsReview}
-            </p>
-          </div>
-          <div className="br-card p-4">
-            <StatusBadge
-              variant="missing"
-              icon={<XCircle className="h-3.5 w-3.5" />}
-              label="Unsupported"
-            />
-            <p className="mt-2.5 text-2xl font-bold text-text-primary">
-              {verificationCounts.unsupported}
-            </p>
-          </div>
-          <div className="br-card p-4">
-            <StatusBadge
-              variant="missing"
-              icon={<AlertTriangle className="h-3.5 w-3.5" />}
-              label="Contradictory"
-            />
-            <p className="mt-2.5 text-2xl font-bold text-text-primary">
-              {verificationCounts.contradictory}
-            </p>
-          </div>
+      {/* Three-Status Summary Metrics */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="br-card border-l-4 border-l-confirmed-500 p-5">
+          <StatusBadge
+            dot
+            variant="confirmed"
+            label="Total Confirmed"
+          />
+          <p className="mt-3 text-3xl font-bold text-text-primary">{confirmedItems.length}</p>
+          <p className="mt-1 text-xs text-text-secondary">Explicit &amp; evidence-verified</p>
         </div>
-      ) : (
-        <div className="flex items-start gap-3 rounded-2xl border border-unclear-500/30 bg-unclear-50 px-5 py-4 text-sm text-unclear-700">
-          <Clock className="mt-0.5 h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="font-semibold text-text-primary">
-              Candidate requirements extracted — verification is pending
-            </p>
-            <p className="text-xs leading-relaxed text-text-secondary">
-              Click <strong>Verify Evidence</strong> to run exact source matching, meaning support,
-              tentative wording, negation, and contradiction checks against the stored client
-              request.
-            </p>
-          </div>
+
+        <div className="br-card border-l-4 border-l-unclear-500 p-5">
+          <StatusBadge
+            dot
+            variant="unclear"
+            label="Total Unclear"
+          />
+          <p className="mt-3 text-3xl font-bold text-text-primary">{unclearItems.length}</p>
+          <p className="mt-1 text-xs text-text-secondary">
+            Ambiguous, tentative, negated, or contradictory
+          </p>
         </div>
-      )}
+
+        <div className="br-card border-l-4 border-l-missing-500 p-5">
+          <StatusBadge
+            dot
+            variant="missing"
+            label="Total Missing"
+          />
+          <p className="mt-3 text-3xl font-bold text-text-primary">{missingItems.length}</p>
+          <p className="mt-1 text-xs text-text-secondary">
+            Unanswered project decisions (no source quote)
+          </p>
+        </div>
+      </div>
 
       {/* Preserved Original Client Request */}
       <section className="br-card p-6">
@@ -279,101 +344,144 @@ export function AnalysisResultPage() {
         </pre>
       </section>
 
-      {/* Extracted Candidate Requirements & Verification Details */}
+      {/* Three-Tab Classification View */}
       <section className="br-card space-y-5 p-6">
-        <SectionHeader
-          as="h2"
-          title={`Candidate Requirements (${analysis.requirements.length})`}
-          description="Verification status is kept strictly separate from requirement classification."
-        />
+        <div
+          role="tablist"
+          aria-label="Requirement classification tabs"
+          className="flex flex-wrap gap-2 border-b border-border-subtle pb-4"
+        >
+          {tabItems.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.key)}
+                className={[
+                  'br-focus-ring inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all',
+                  active
+                    ? tab.tone
+                    : 'border-border-subtle bg-surface-base/70 text-text-secondary hover:border-border-strong hover:text-text-primary',
+                ].join(' ')}
+              >
+                <span>{tab.label}</span>
+                <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-text-primary">
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-        {analysis.requirements.length === 0 ? (
+        {currentTab.items.length === 0 ? (
           <EmptyState
             compact
-            title="No candidate requirements detected"
-            description="No extractable requirement candidates with exact source quotations were matched in this request."
+            title={currentTab.emptyTitle}
+            description={currentTab.emptyDesc}
           />
         ) : (
           <ul className="space-y-4">
-            {analysis.requirements.map((req, index) => {
+            {currentTab.items.map((req, index) => {
               const verificationMeta = req.verificationStatus
                 ? getVerificationBadgeMeta(req.verificationStatus)
                 : null;
               const VerificationIcon = verificationMeta?.icon;
+              const linkedAmbiguities = (analysis.ambiguities ?? []).filter(
+                (amb) => amb.relatedRequirementId === req.title
+              );
 
               return (
                 <li
-                  key={`${req.category}-${req.title}-${index}`}
+                  key={`${req.status}-${req.title}-${index}`}
                   className="rounded-2xl border border-border-subtle bg-white p-5 transition-colors hover:border-border-strong"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge
-                          variant={req.category === 'Tentative / Optional' ? 'unclear' : 'info'}
-                          label={req.category}
-                        />
-                        {verificationMeta && VerificationIcon ? (
-                          <StatusBadge
-                            variant={verificationMeta.variant}
-                            icon={<VerificationIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-                            label={verificationMeta.label}
-                          />
-                        ) : (
-                          <StatusBadge
-                            dot
-                            variant="neutral"
-                            label="Not Verified Yet"
-                          />
-                        )}
-                      </div>
-                      <h3 className="mt-2.5 text-sm font-bold text-text-primary">{req.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                        {req.description}
-                      </p>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge
+                      dot
+                      variant={
+                        req.status === 'Confirmed'
+                          ? 'confirmed'
+                          : req.status === 'Missing'
+                            ? 'missing'
+                            : 'unclear'
+                      }
+                      label={req.status}
+                    />
+                    <StatusBadge variant="neutral" label={req.category} />
+                    {verificationMeta && VerificationIcon && (
+                      <StatusBadge
+                        variant={verificationMeta.variant}
+                        icon={<VerificationIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+                        label={`Evidence: ${verificationMeta.label}`}
+                      />
+                    )}
                   </div>
 
-                  {/* Exact Source Quotation */}
-                  <blockquote className="mt-4 flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50/60 px-3.5 py-2.5 text-xs text-text-primary">
-                    <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <span className="font-semibold text-violet-700">Source Quotation:</span>{' '}
-                      <span className="italic">&ldquo;{req.sourceEvidence}&rdquo;</span>
-                    </div>
-                  </blockquote>
+                  <h3 className="mt-2.5 text-sm font-bold text-text-primary">{req.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+                    {req.description}
+                  </p>
 
-                  {/* Check flags */}
-                  {req.verificationStatus && (
-                    <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                      <StatusBadge
-                        variant={req.isEvidenceValid ? 'confirmed' : 'missing'}
-                        label={`Evidence: ${req.isEvidenceValid ? 'Exact Match' : 'Missing/Invalid'}`}
-                      />
-                      <StatusBadge
-                        variant={req.isMeaningSupported ? 'confirmed' : 'missing'}
-                        label={`Meaning: ${req.isMeaningSupported ? 'Supported' : 'Unsupported'}`}
-                      />
-                      {req.isTentative && (
-                        <StatusBadge variant="unclear" label="Tentative Wording" />
-                      )}
-                      {req.containsNegation && (
-                        <StatusBadge variant="missing" label="Contains Negation" />
-                      )}
-                      {req.hasContradiction && (
-                        <StatusBadge
-                          variant="missing"
-                          icon={<AlertTriangle className="h-3 w-3" aria-hidden="true" />}
-                          label="Contradiction Detected"
-                        />
-                      )}
+                  {/* Source Quotation (only when genuinely available; never for Missing) */}
+                  {req.sourceEvidence ? (
+                    <blockquote className="mt-4 flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50/60 px-3.5 py-2.5 text-xs text-text-primary">
+                      <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-violet-700">Source Quotation:</span>{' '}
+                        <span className="italic">&ldquo;{req.sourceEvidence}&rdquo;</span>
+                      </div>
+                    </blockquote>
+                  ) : (
+                    <p className="mt-3 rounded-xl border border-dashed border-missing-500/30 bg-missing-50/60 px-3.5 py-2 text-[11px] font-medium text-missing-700">
+                      No source quotation exists — this is an unanswered project decision, not a
+                      statement made by the client.
+                    </p>
+                  )}
+
+                  {/* Linked Ambiguities (Unclear items) */}
+                  {req.status === 'Unclear' && linkedAmbiguities.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {linkedAmbiguities.map((amb, ambIdx) => (
+                        <div
+                          key={`${amb.term}-${ambIdx}`}
+                          className="flex items-start gap-2 rounded-xl border border-unclear-500/25 bg-unclear-50 px-3.5 py-2.5 text-xs text-unclear-700"
+                        >
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <div>
+                            <strong className="font-semibold">
+                              Ambiguity ({amb.ambiguityType}): &ldquo;{amb.term}&rdquo;
+                            </strong>
+                            <p className="mt-0.5 text-[11px] text-text-secondary">
+                              {amb.explanation}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
 
-                  <p className="mt-2.5 text-[11px] leading-relaxed text-text-secondary">
-                    <strong className="font-semibold text-text-primary">Verification explanation:</strong>{' '}
-                    {req.verificationReason}
-                  </p>
+                  {/* Classification & Verification Explanations */}
+                  <div className="mt-3 space-y-1 text-[11px] leading-relaxed text-text-secondary">
+                    {req.classificationReason && (
+                      <p>
+                        <strong className="font-semibold text-text-primary">
+                          Classification reason:
+                        </strong>{' '}
+                        {req.classificationReason}
+                      </p>
+                    )}
+                    {req.verificationReason && (
+                      <p>
+                        <strong className="font-semibold text-text-primary">
+                          Verification note:
+                        </strong>{' '}
+                        {req.verificationReason}
+                      </p>
+                    )}
+                  </div>
                 </li>
               );
             })}

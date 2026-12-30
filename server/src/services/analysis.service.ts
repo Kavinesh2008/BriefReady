@@ -5,6 +5,7 @@ import { Project, toProjectDTO, type ProjectDTO } from '../models/project.model'
 import { ApiError } from '../utils/apiError';
 import { verifyAllRequirements } from './evidenceVerification.service';
 import { ingestClientRequest } from './requestIngestion.service';
+import { classifyRequirements } from './requirementClassification.service';
 import { extractCandidateRequirements } from './requirementExtraction.service';
 
 export interface CreateAnalysisResult {
@@ -33,10 +34,27 @@ function assertValidObjectId(id: string, label: string): void {
   }
 }
 
-/**
- * Ingests the original client request verbatim, extracts unverified candidate requirements
- * with exact substring evidence, persists the Analysis record, and updates Project status.
- */
+function mapPlainRequirements(analysis: { requirements: IAnalysisDTO['requirements'] }) {
+  return analysis.requirements.map((req) => ({
+    title: req.title,
+    description: req.description,
+    category: req.category,
+    status: req.status,
+    sourceEvidence: req.sourceEvidence,
+    verificationReason: req.verificationReason,
+    ...(req.classificationReason !== undefined
+      ? { classificationReason: req.classificationReason }
+      : {}),
+    ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
+    ...(req.isEvidenceValid !== undefined ? { isEvidenceValid: req.isEvidenceValid } : {}),
+    ...(req.isMeaningSupported !== undefined ? { isMeaningSupported: req.isMeaningSupported } : {}),
+    ...(req.isTentative !== undefined ? { isTentative: req.isTentative } : {}),
+    ...(req.containsNegation !== undefined ? { containsNegation: req.containsNegation } : {}),
+    ...(req.hasContradiction !== undefined ? { hasContradiction: req.hasContradiction } : {}),
+    ...(req.verificationStatus !== undefined ? { verificationStatus: req.verificationStatus } : {}),
+  }));
+}
+
 export async function createAnalysisForProject(
   userId: string,
   projectId: string,
@@ -52,15 +70,12 @@ export async function createAnalysisForProject(
     throw new ApiError(404, 'Project not found.', 'PROJECT_NOT_FOUND');
   }
 
-  // Fallback to the project's stored originalRequest only if the body omits it completely.
   const inputToIngest =
     rawClientRequest === undefined ? project.originalRequest : rawClientRequest;
   const ingested = ingestClientRequest(inputToIngest);
 
   const candidates = extractCandidateRequirements(ingested.originalRequest);
 
-  // Enforce: at ingestion stage, zero candidates are auto-confirmed and no missing items
-  // or clarification questions are generated yet.
   const confirmedCount = candidates.filter((c) => c.status === 'Confirmed').length;
   const unclearCount = candidates.filter((c) => c.status === 'Unclear').length;
   const missingCount = candidates.filter((c) => c.status === 'Missing').length;
@@ -70,16 +85,15 @@ export async function createAnalysisForProject(
     userId: ownerId,
     originalRequest: ingested.originalRequest,
     requirements: candidates,
+    ambiguities: [],
     confirmedCount,
     unclearCount,
     missingCount,
     clarificationQuestions: [],
     generatedBrief: '',
-    // Extraction is complete while evidence verification remains pending in later prompts.
     analysisStatus: 'Pending',
   });
 
-  // Preserve the exact submitted request on the Project as well and mark it as Analyzed.
   project.originalRequest = ingested.originalRequest;
   project.status = 'Analyzed';
   await project.save();
@@ -146,10 +160,6 @@ export async function getAnalysesForProject(
   };
 }
 
-/**
- * Verifies every candidate requirement in an existing owned Analysis against its
- * verbatim originalRequest and persists updated verification fields without duplicating records.
- */
 export async function verifyAnalysisEvidence(
   userId: string,
   analysisId: string
@@ -167,17 +177,7 @@ export async function verifyAnalysisEvidence(
     throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
   }
 
-  // Convert Mongoose subdocuments to plain objects before enriching them
-  const plainRequirements = analysis.requirements.map((req) => ({
-    title: req.title,
-    description: req.description,
-    category: req.category,
-    status: req.status,
-    sourceEvidence: req.sourceEvidence,
-    verificationReason: req.verificationReason,
-    ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
-  }));
-
+  const plainRequirements = mapPlainRequirements(analysis);
   const verifiedRequirements = verifyAllRequirements(
     plainRequirements,
     analysis.originalRequest
@@ -185,6 +185,48 @@ export async function verifyAnalysisEvidence(
 
   analysis.requirements = verifiedRequirements;
   analysis.markModified('requirements');
+  await analysis.save();
+
+  const project = await Project.findOne({
+    _id: analysis.projectId,
+    userId: ownerId,
+  });
+
+  return {
+    analysis: toAnalysisDTO(analysis),
+    project: project ? toProjectDTO(project) : null,
+  };
+}
+
+export async function classifyAnalysisRequirements(
+  userId: string,
+  analysisId: string
+): Promise<AnalysisWithProjectResult> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({
+    _id: analysisId,
+    userId: ownerId,
+  });
+
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const plainRequirements = mapPlainRequirements(analysis);
+  const classified = classifyRequirements(plainRequirements, analysis.originalRequest);
+
+  analysis.requirements = classified.requirements;
+  analysis.ambiguities = classified.ambiguities;
+  analysis.confirmedCount = classified.confirmedCount;
+  analysis.unclearCount = classified.unclearCount;
+  analysis.missingCount = classified.missingCount;
+  analysis.classifiedAt = classified.classifiedAt;
+  analysis.analysisStatus = 'Completed';
+  analysis.markModified('requirements');
+  analysis.markModified('ambiguities');
   await analysis.save();
 
   const project = await Project.findOne({

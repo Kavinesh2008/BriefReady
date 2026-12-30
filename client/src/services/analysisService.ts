@@ -52,3 +52,14 @@ export function verifyAnalysisEvidence(
     }
   );
 }
+
+export function classifyAnalysisRequirements(
+  analysisId: string
+): Promise<ApiResponse<AnalysisWithProjectResponse>> {
+  return apiRequest<AnalysisWithProjectResponse>(
+    `/analyses/${encodeURIComponent(analysisId)}/classify`,
+    {
+      method: 'POST',
+    }
+  );
+}

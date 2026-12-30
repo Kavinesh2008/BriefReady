@@ -14,6 +14,15 @@ export const VERIFICATION_STATUSES = [
 ] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+export interface IAmbiguityRecord {
+  term: string;
+  sourceEvidence: string;
+  ambiguityType: string;
+  explanation: string;
+  relatedRequirementId: string;
+  requiresClarification: boolean;
+}
+
 export interface IRequirementRecord {
   title: string;
   description: string;
@@ -21,6 +30,7 @@ export interface IRequirementRecord {
   status: RequirementStatus;
   sourceEvidence: string;
   verificationReason: string;
+  classificationReason?: string;
   confidence?: number;
   // Evidence verification engine fields (separate from classification `status`)
   isEvidenceValid?: boolean;
@@ -43,12 +53,14 @@ export interface IAnalysis {
   userId: Types.ObjectId;
   originalRequest: string;
   requirements: IRequirementRecord[];
+  ambiguities: IAmbiguityRecord[];
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
   clarificationQuestions: IClarificationQuestion[];
   generatedBrief: string;
   analysisStatus: AnalysisStatus;
+  classifiedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -104,6 +116,12 @@ export const requirementSchema = new Schema<IRequirementRecord>(
       trim: true,
       maxlength: [1000, 'Verification reason must be 1000 characters or fewer'],
     },
+    classificationReason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Classification reason must be 1000 characters or fewer'],
+    },
     confidence: {
       type: Number,
       min: [0, 'Confidence must be between 0 and 1'],
@@ -130,6 +148,46 @@ export const requirementSchema = new Schema<IRequirementRecord>(
         values: VERIFICATION_STATUSES,
         message: 'Verification status must be Verified, Needs Review, Unsupported, or Contradictory',
       },
+    },
+  },
+  { _id: false }
+);
+
+const ambiguitySchema = new Schema<IAmbiguityRecord>(
+  {
+    term: {
+      type: String,
+      required: [true, 'Ambiguous term is required'],
+      trim: true,
+      maxlength: [120, 'Term must be 120 characters or fewer'],
+    },
+    sourceEvidence: {
+      type: String,
+      required: [true, 'Source evidence is required for ambiguity'],
+      trim: true,
+      maxlength: [2000, 'Source evidence must be 2000 characters or fewer'],
+    },
+    ambiguityType: {
+      type: String,
+      required: [true, 'Ambiguity type is required'],
+      trim: true,
+      maxlength: [120, 'Ambiguity type must be 120 characters or fewer'],
+    },
+    explanation: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Explanation must be 1000 characters or fewer'],
+    },
+    relatedRequirementId: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [200, 'Related requirement ID must be 200 characters or fewer'],
+    },
+    requiresClarification: {
+      type: Boolean,
+      default: true,
     },
   },
   { _id: false }
@@ -187,6 +245,10 @@ const analysisSchema = new Schema<IAnalysisDocument>(
       type: [requirementSchema],
       default: [],
     },
+    ambiguities: {
+      type: [ambiguitySchema],
+      default: [],
+    },
     confirmedCount: {
       type: Number,
       default: 0,
@@ -220,6 +282,9 @@ const analysisSchema = new Schema<IAnalysisDocument>(
       default: 'Pending',
       index: true,
     },
+    classifiedAt: {
+      type: Date,
+    },
   },
   {
     timestamps: true,
@@ -235,12 +300,14 @@ export interface IAnalysisDTO {
   userId: string;
   originalRequest: string;
   requirements: IRequirementRecord[];
+  ambiguities: IAmbiguityRecord[];
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
   clarificationQuestions: IClarificationQuestion[];
   generatedBrief: string;
   analysisStatus: AnalysisStatus;
+  classifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -258,6 +325,9 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       status: req.status,
       sourceEvidence: req.sourceEvidence,
       verificationReason: req.verificationReason,
+      ...(req.classificationReason !== undefined
+        ? { classificationReason: req.classificationReason }
+        : {}),
       ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
       ...(req.isEvidenceValid !== undefined ? { isEvidenceValid: req.isEvidenceValid } : {}),
       ...(req.isMeaningSupported !== undefined ? { isMeaningSupported: req.isMeaningSupported } : {}),
@@ -266,12 +336,21 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       ...(req.hasContradiction !== undefined ? { hasContradiction: req.hasContradiction } : {}),
       ...(req.verificationStatus !== undefined ? { verificationStatus: req.verificationStatus } : {}),
     })),
+    ambiguities: (analysis.ambiguities ?? []).map((amb) => ({
+      term: amb.term,
+      sourceEvidence: amb.sourceEvidence,
+      ambiguityType: amb.ambiguityType,
+      explanation: amb.explanation,
+      relatedRequirementId: amb.relatedRequirementId,
+      requiresClarification: amb.requiresClarification,
+    })),
     confirmedCount: analysis.confirmedCount,
     unclearCount: analysis.unclearCount,
     missingCount: analysis.missingCount,
     clarificationQuestions: analysis.clarificationQuestions,
     generatedBrief: analysis.generatedBrief,
     analysisStatus: analysis.analysisStatus,
+    ...(analysis.classifiedAt ? { classifiedAt: analysis.classifiedAt.toISOString() } : {}),
     createdAt: analysis.createdAt.toISOString(),
     updatedAt: analysis.updatedAt.toISOString(),
   };

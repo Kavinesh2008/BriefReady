@@ -4,6 +4,15 @@ export type RequirementStatus = 'Confirmed' | 'Unclear' | 'Missing';
 export type AnalysisStatus = 'Pending' | 'Completed' | 'Failed';
 export type VerificationStatus = 'Verified' | 'Needs Review' | 'Unsupported' | 'Contradictory';
 
+export interface AmbiguityRecord {
+  term: string;
+  sourceEvidence: string;
+  ambiguityType: string;
+  explanation: string;
+  relatedRequirementId: string;
+  requiresClarification: boolean;
+}
+
 export interface RequirementRecord {
   title: string;
   description: string;
@@ -11,6 +20,7 @@ export interface RequirementRecord {
   status: RequirementStatus;
   sourceEvidence: string;
   verificationReason: string;
+  classificationReason?: string;
   confidence?: number;
   // Evidence verification engine fields (separate from classification `status`)
   isEvidenceValid?: boolean;
@@ -34,12 +44,14 @@ export interface AnalysisRecord {
   userId: string;
   originalRequest: string;
   requirements: RequirementRecord[];
+  ambiguities: AmbiguityRecord[];
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
   clarificationQuestions: ClarificationQuestion[];
   generatedBrief: string;
   analysisStatus: AnalysisStatus;
+  classifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
