@@ -1,31 +1,29 @@
+import { Database, RefreshCw, Server } from 'lucide-react';
 import {
-  Activity,
-  Clock3,
-  Database,
-  FileSearch,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-} from 'lucide-react';
+  DashboardHeroBanner,
+  DashboardMetricGrid,
+  ProjectAnalyticsPanel,
+  RecentProjectsPanel,
+} from '@/components/dashboard';
 import {
-  EmptyState,
   ErrorState,
-  MetricCard,
   SecondaryButton,
   SectionHeader,
   StatusBadge,
   type StatusBadgeVariant,
 } from '@/components/ui';
+import { useDashboardData } from '@/hooks/useDashboardData';
 import { useHealthCheck } from '@/hooks/useHealthCheck';
-import { formatTimestamp, formatUptime } from '@/utils/formatters';
+import { formatTimestamp } from '@/utils/formatters';
 
 export function DashboardPage() {
+  const { metrics, recentProjects, distribution, hasProjectData } = useDashboardData();
   const { health, lastCheckedAt, isLoading, error, refresh } = useHealthCheck();
 
-  const isApiHealthy = Boolean(health && !error);
+  const isApiOnline = Boolean(health && !error);
   const dbStatus = health?.database.status ?? 'disconnected';
 
-  const dbBadgeVariant: StatusBadgeVariant = isLoading
+  const dbVariant: StatusBadgeVariant = isLoading
     ? 'neutral'
     : dbStatus === 'connected'
       ? 'confirmed'
@@ -33,166 +31,86 @@ export function DashboardPage() {
         ? 'unclear'
         : 'missing';
 
-  const dbStatusLabel = isLoading
-    ? 'Checking'
+  const dbLabel = isLoading
+    ? 'DB: Checking'
     : dbStatus === 'connected'
-      ? 'Connected'
+      ? 'DB: Connected'
       : dbStatus === 'unconfigured'
-        ? 'Not Configured'
+        ? 'DB: Not Configured'
         : dbStatus === 'connecting'
-          ? 'Connecting'
-          : 'Disconnected';
+          ? 'DB: Connecting'
+          : 'DB: Disconnected';
 
   return (
     <div className="space-y-6">
+      {/* Page Heading */}
       <SectionHeader
         as="h1"
         title="Dashboard"
-        description="Verified Scope Intelligence design system and live backend connectivity status."
+        description="Overview of your requirement analyses, project briefs, and verification readiness."
         actions={
-          <SecondaryButton
-            onClick={() => void refresh()}
-            isLoading={isLoading}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
-          >
-            Check API Health
-          </SecondaryButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge
+              dot
+              variant={isLoading ? 'neutral' : isApiOnline ? 'confirmed' : 'missing'}
+              icon={undefined}
+              label={isLoading ? 'API: Checking' : isApiOnline ? 'API: Online' : 'API: Offline'}
+            />
+            <StatusBadge dot variant={dbVariant} label={dbLabel} />
+            <SecondaryButton
+              size="sm"
+              variant="ghost"
+              onClick={() => void refresh()}
+              isLoading={isLoading}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            >
+              Refresh Status
+            </SecondaryButton>
+          </div>
         }
       />
 
-      {/* Hero Banner — BriefReady Identity */}
-      <section className="br-hero-gradient relative overflow-hidden rounded-[var(--radius-hero)] p-6 text-white shadow-[var(--shadow-hero)] sm:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-violet-100">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Verified Scope Intelligence (VSI)
-          </span>
-          <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
-            From vague client requests to{' '}
-            <span className="text-violet-400">verified project clarity.</span>
-          </h2>
-          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-violet-100/85">
-            Design system tokens, reusable UI components, and responsive application shell are now
-            in place. Dashboard analytics and verification workflows will be built in subsequent
-            stages.
-          </p>
-        </div>
+      {/* Welcome Hero Banner */}
+      <DashboardHeroBanner />
 
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -right-12 h-56 w-56 rounded-full bg-violet-400/20 blur-3xl"
-        />
-      </section>
-
+      {/* Live Backend Connectivity Error Banner (non-blocking) */}
       {error && !isLoading && (
         <ErrorState
-          title="Unable to reach BriefReady API"
-          message={error}
+          title="Backend API unreachable"
+          message={`${error}. The dashboard remains usable in empty state while MongoDB or the API server is unavailable.`}
           onRetry={() => void refresh()}
         />
       )}
 
-      {/* Top Status Cards Row — 4-column grid matching dashboard-reference.png */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          title="Backend API"
-          icon={<Server className="h-4 w-4" />}
-          badge={
-            <StatusBadge
-              dot
-              variant={isLoading ? 'neutral' : isApiHealthy ? 'confirmed' : 'missing'}
-              label={isLoading ? 'Checking' : isApiHealthy ? 'Online' : 'Offline'}
-            />
-          }
-          value={isLoading ? '—' : isApiHealthy ? health?.status.toUpperCase() ?? 'OK' : 'ERROR'}
-          subtitle={error ? 'Connection failed' : health?.service ?? 'Connecting to /api/health'}
-        />
+      {/* 4 Analytics Metric Cards */}
+      <DashboardMetricGrid metrics={metrics} />
 
-        <MetricCard
-          title="MongoDB Atlas"
-          icon={<Database className="h-4 w-4" />}
-          badge={<StatusBadge dot variant={dbBadgeVariant} label={dbStatusLabel} />}
-          value={isLoading ? '—' : dbStatus.charAt(0).toUpperCase() + dbStatus.slice(1)}
-          subtitle={
-            dbStatus === 'unconfigured'
-              ? 'Set MONGODB_URI in server/.env'
-              : 'Mongoose connection state'
-          }
-        />
-
-        <MetricCard
-          title="API Uptime"
-          icon={<Clock3 className="h-4 w-4" />}
-          badge={<Activity className="h-4 w-4 text-text-secondary" aria-hidden="true" />}
-          value={health ? formatUptime(health.uptimeSeconds) : '—'}
-          subtitle={`Last checked: ${lastCheckedAt ? formatTimestamp(lastCheckedAt) : '—'}`}
-        />
-
-        <MetricCard
-          title="Environment"
-          icon={<ShieldCheck className="h-4 w-4" />}
-          badge={
-            <StatusBadge
-              variant={isApiHealthy ? 'info' : 'neutral'}
-              label="GET /api/health"
-            />
-          }
-          value={
-            health
-              ? health.environment.charAt(0).toUpperCase() + health.environment.slice(1)
-              : '—'
-          }
-          subtitle="Runtime configuration"
-        />
-      </section>
-
-      {/* Two-column structural grid matching dashboard-reference.png proportions */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="br-card p-6 lg:col-span-5">
-          <SectionHeader
-            as="h3"
-            title="Recent Projects"
-            actions={<StatusBadge variant="neutral" label="Empty" />}
-          />
-          <EmptyState
-            compact
-            className="mt-5"
-            icon={<FileSearch className="h-5 w-5" aria-hidden="true" />}
-            title="No analyzed projects yet"
-            description="Project records and evidence-backed briefs will appear here once analysis modules are implemented."
-          />
+      {/* Balanced Grid: Recent Projects & Project Analytics */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <RecentProjectsPanel projects={recentProjects} />
         </div>
-
-        <div className="br-card p-6 lg:col-span-7">
-          <SectionHeader
-            as="h3"
-            title="Verification Categories"
-            description="Standard semantic statuses used across all BriefReady verification screens."
-            actions={<StatusBadge variant="info" label="Evidence-First Model" />}
-          />
-
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-confirmed-500/20 bg-confirmed-50 p-4">
-              <StatusBadge dot variant="confirmed" label="Confirmed" />
-              <p className="mt-3 text-xs leading-relaxed text-text-secondary">
-                Explicitly stated and supported by client evidence.
-              </p>
-            </div>
-            <div className="rounded-xl border border-unclear-500/20 bg-unclear-50 p-4">
-              <StatusBadge dot variant="unclear" label="Unclear" />
-              <p className="mt-3 text-xs leading-relaxed text-text-secondary">
-                Ambiguous wording or conflicting details requiring clarification.
-              </p>
-            </div>
-            <div className="rounded-xl border border-missing-500/20 bg-missing-50 p-4">
-              <StatusBadge dot variant="missing" label="Missing" />
-              <p className="mt-3 text-xs leading-relaxed text-text-secondary">
-                Critical project decisions absent from the client request.
-              </p>
-            </div>
-          </div>
+        <div className="lg:col-span-6">
+          <ProjectAnalyticsPanel distribution={distribution} hasData={hasProjectData} />
         </div>
-      </section>
+      </div>
+
+      {/* Subtle System Status Footer */}
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4 text-xs text-text-secondary">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <Server className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
+            {health ? `${health.service} (${health.environment})` : 'API status pending'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Database className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
+            {dbStatus === 'unconfigured'
+              ? 'MongoDB URI not configured in server/.env'
+              : `MongoDB status: ${dbStatus}`}
+          </span>
+        </div>
+        <span>Last checked: {lastCheckedAt ? formatTimestamp(lastCheckedAt) : '—'}</span>
+      </footer>
     </div>
   );
 }
