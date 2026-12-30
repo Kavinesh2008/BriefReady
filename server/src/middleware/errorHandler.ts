@@ -71,6 +71,9 @@ export function errorHandler(
 
   const unexpected = err instanceof Error ? err : new Error('Unexpected server error');
   logger.error('Unhandled server error', {
+    method: _req.method,
+    path: _req.originalUrl,
+    name: unexpected.name,
     message: unexpected.message,
     stack: env.nodeEnv === 'development' ? unexpected.stack : undefined,
   });

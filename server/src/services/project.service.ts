@@ -58,10 +58,17 @@ function ensureDatabaseConnected(): void {
   }
 }
 
-function assertValidObjectId(id: string): void {
+function assertValidObjectId(id: string, label = 'project ID'): void {
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new ApiError(400, 'Invalid project ID format.', 'INVALID_PROJECT_ID');
+    throw new ApiError(400, `Invalid ${label} format.`, 'INVALID_PROJECT_ID');
   }
+}
+
+function toOwnerObjectId(userId: string): mongoose.Types.ObjectId {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    throw new ApiError(401, 'Invalid authenticated user session.', 'INVALID_SESSION');
+  }
+  return new mongoose.Types.ObjectId(userId);
 }
 
 function escapeRegex(value: string): string {
@@ -128,7 +135,7 @@ export async function createProject(
   }
 
   const project = await Project.create({
-    userId: new mongoose.Types.ObjectId(userId),
+    userId: toOwnerObjectId(userId),
     name,
     description,
     category,
@@ -152,7 +159,7 @@ export async function getProjects(
   const search = (query.search ?? '').trim();
 
   const filter: Record<string, unknown> = {
-    userId: new mongoose.Types.ObjectId(userId),
+    userId: toOwnerObjectId(userId),
   };
 
   if (statusFilter) {
@@ -188,7 +195,7 @@ export async function getProjectById(userId: string, projectId: string): Promise
 
   const project = await Project.findOne({
     _id: projectId,
-    userId: new mongoose.Types.ObjectId(userId),
+    userId: toOwnerObjectId(userId),
   });
 
   if (!project) {
@@ -259,7 +266,7 @@ export async function updateProject(
   const project = await Project.findOneAndUpdate(
     {
       _id: projectId,
-      userId: new mongoose.Types.ObjectId(userId),
+      userId: toOwnerObjectId(userId),
     },
     { $set: updates },
     { new: true, runValidators: true }
@@ -279,7 +286,7 @@ export async function deleteProject(
   ensureDatabaseConnected();
   assertValidObjectId(projectId);
 
-  const ownerId = new mongoose.Types.ObjectId(userId);
+  const ownerId = toOwnerObjectId(userId);
   const deletedProject = await Project.findOneAndDelete({
     _id: projectId,
     userId: ownerId,
@@ -304,7 +311,7 @@ export async function deleteProject(
 export async function getProjectStats(userId: string): Promise<ProjectStatsResult> {
   ensureDatabaseConnected();
 
-  const ownerId = new mongoose.Types.ObjectId(userId);
+  const ownerId = toOwnerObjectId(userId);
   const grouped = await Project.aggregate<{ _id: ProjectStatus; count: number }>([
     { $match: { userId: ownerId } },
     { $group: { _id: '$status', count: { $sum: 1 } } },

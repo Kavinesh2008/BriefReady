@@ -1,4 +1,5 @@
 import mongoose, { type Document, type Model, Schema, type Types } from 'mongoose';
+import { toOptionalIsoString, toSafeIsoString } from '../utils/date';
 
 export const REQUIREMENT_STATUSES = ['Confirmed', 'Unclear', 'Missing'] as const;
 export type RequirementStatus = (typeof REQUIREMENT_STATUSES)[number];
@@ -563,23 +564,28 @@ export function toClarificationQuestionDTO(
     relatedDecisionIds: [...(q.relatedDecisionIds ?? [])],
     ...(q.sourceEvidence ? { sourceEvidence: q.sourceEvidence } : {}),
     status: q.status ?? 'Pending',
-    createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString(),
+    createdAt: toSafeIsoString(q.createdAt),
   };
 }
 
 export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
+  const coverageCheckedAt = toOptionalIsoString(analysis.coverageCheckedAt);
+  const lastGeneratedAt = toOptionalIsoString(analysis.lastGeneratedAt);
+  const lastEditedAt = toOptionalIsoString(analysis.lastEditedAt);
+  const classifiedAt = toOptionalIsoString(analysis.classifiedAt);
+
   return {
     id: String(analysis._id),
     projectId: String(analysis.projectId),
     userId: String(analysis.userId),
-    originalRequest: analysis.originalRequest,
-    requirements: analysis.requirements.map((req) => ({
+    originalRequest: analysis.originalRequest ?? '',
+    requirements: (analysis.requirements ?? []).map((req) => ({
       title: req.title,
-      description: req.description,
-      category: req.category,
+      description: req.description ?? '',
+      category: req.category ?? 'General',
       status: req.status,
-      sourceEvidence: req.sourceEvidence,
-      verificationReason: req.verificationReason,
+      sourceEvidence: req.sourceEvidence ?? '',
+      verificationReason: req.verificationReason ?? '',
       ...(req.classificationReason !== undefined
         ? { classificationReason: req.classificationReason }
         : {}),
@@ -595,47 +601,41 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       term: amb.term,
       sourceEvidence: amb.sourceEvidence,
       ambiguityType: amb.ambiguityType,
-      explanation: amb.explanation,
-      relatedRequirementId: amb.relatedRequirementId,
-      requiresClarification: amb.requiresClarification,
+      explanation: amb.explanation ?? '',
+      relatedRequirementId: amb.relatedRequirementId ?? '',
+      requiresClarification: amb.requiresClarification ?? true,
     })),
     coverageDecisions: (analysis.coverageDecisions ?? []).map((dec) => ({
       decisionTitle: dec.decisionTitle,
-      description: dec.description,
-      category: dec.category,
-      priority: dec.priority,
+      description: dec.description ?? '',
+      category: dec.category ?? 'General',
+      priority: dec.priority ?? 'Medium',
       coverageStatus: dec.coverageStatus,
       relatedRequirementIds: [...(dec.relatedRequirementIds ?? [])],
-      reason: dec.reason,
-      suggestedClarification: dec.suggestedClarification,
-      isRequiredForProject: dec.isRequiredForProject,
+      reason: dec.reason ?? '',
+      suggestedClarification: dec.suggestedClarification ?? '',
+      isRequiredForProject: dec.isRequiredForProject ?? true,
     })),
     ...(analysis.coverageChecklistUsed
       ? { coverageChecklistUsed: analysis.coverageChecklistUsed }
       : {}),
-    ...(analysis.coverageCheckedAt
-      ? { coverageCheckedAt: analysis.coverageCheckedAt.toISOString() }
-      : {}),
-    confirmedCount: analysis.confirmedCount,
-    unclearCount: analysis.unclearCount,
-    missingCount: analysis.missingCount,
+    ...(coverageCheckedAt ? { coverageCheckedAt } : {}),
+    confirmedCount: analysis.confirmedCount ?? 0,
+    unclearCount: analysis.unclearCount ?? 0,
+    missingCount: analysis.missingCount ?? 0,
     clarificationQuestions: (analysis.clarificationQuestions ?? []).map(
       toClarificationQuestionDTO
     ),
-    generatedBrief: analysis.generatedBrief,
+    generatedBrief: analysis.generatedBrief ?? '',
     briefSections: (analysis.briefSections as IProjectBriefSections | null) ?? null,
     briefVersion: analysis.briefVersion ?? 0,
     briefStatus: analysis.briefStatus ?? 'Draft',
-    ...(analysis.lastGeneratedAt
-      ? { lastGeneratedAt: analysis.lastGeneratedAt.toISOString() }
-      : {}),
-    ...(analysis.lastEditedAt
-      ? { lastEditedAt: analysis.lastEditedAt.toISOString() }
-      : {}),
-    analysisStatus: analysis.analysisStatus,
-    ...(analysis.classifiedAt ? { classifiedAt: analysis.classifiedAt.toISOString() } : {}),
-    createdAt: analysis.createdAt.toISOString(),
-    updatedAt: analysis.updatedAt.toISOString(),
+    ...(lastGeneratedAt ? { lastGeneratedAt } : {}),
+    ...(lastEditedAt ? { lastEditedAt } : {}),
+    analysisStatus: analysis.analysisStatus ?? 'Pending',
+    ...(classifiedAt ? { classifiedAt } : {}),
+    createdAt: toSafeIsoString(analysis.createdAt),
+    updatedAt: toSafeIsoString(analysis.updatedAt ?? analysis.createdAt),
   };
 }
 

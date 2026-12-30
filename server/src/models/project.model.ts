@@ -1,4 +1,5 @@
 import mongoose, { type Document, type Model, Schema, type Types } from 'mongoose';
+import { toSafeIsoString } from '../utils/date';
 
 export const PROJECT_STATUSES = ['Draft', 'Analyzed', 'Completed'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -80,16 +81,20 @@ projectSchema.index({ userId: 1, updatedAt: -1 });
 projectSchema.index({ userId: 1, status: 1, updatedAt: -1 });
 
 export function toProjectDTO(project: IProjectDocument): ProjectDTO {
+  const status: ProjectStatus = PROJECT_STATUSES.includes(project.status)
+    ? project.status
+    : 'Draft';
+
   return {
     id: String(project._id),
     userId: String(project.userId),
-    name: project.name,
-    description: project.description,
-    category: project.category,
-    originalRequest: project.originalRequest,
-    status: project.status,
-    createdAt: project.createdAt.toISOString(),
-    updatedAt: project.updatedAt.toISOString(),
+    name: project.name ?? '',
+    description: project.description ?? '',
+    category: project.category ?? 'General',
+    originalRequest: project.originalRequest ?? '',
+    status,
+    createdAt: toSafeIsoString(project.createdAt),
+    updatedAt: toSafeIsoString(project.updatedAt ?? project.createdAt),
   };
 }
 

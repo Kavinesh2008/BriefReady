@@ -1,4 +1,5 @@
 import mongoose, { type Document, type Model, Schema } from 'mongoose';
+import { toSafeIsoString } from '../utils/date';
 
 export interface IUser {
   name: string;
@@ -53,10 +54,10 @@ const userSchema = new Schema<IUserDocument>(
 export function toSafeUser(user: IUserDocument): SafeUser {
   return {
     id: String(user._id),
-    name: user.name,
-    email: user.email,
-    createdAt: user.createdAt.toISOString(),
-    updatedAt: user.updatedAt.toISOString(),
+    name: user.name ?? '',
+    email: user.email ?? '',
+    createdAt: toSafeIsoString(user.createdAt),
+    updatedAt: toSafeIsoString(user.updatedAt),
   };
 }
 
