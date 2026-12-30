@@ -1,8 +1,18 @@
 import mongoose from 'mongoose';
 import { getDatabaseStatus } from '../config/database';
-import { Analysis, toAnalysisDTO, type IAnalysisDTO, type ICoverageSummary } from '../models/analysis.model';
+import {
+  Analysis,
+  QUESTION_STATUSES,
+  toAnalysisDTO,
+  toClarificationQuestionDTO,
+  type IAnalysisDTO,
+  type IClarificationQuestionDTO,
+  type ICoverageSummary,
+  type QuestionStatus,
+} from '../models/analysis.model';
 import { Project, toProjectDTO, type ProjectDTO } from '../models/project.model';
 import { ApiError } from '../utils/apiError';
+import { generateClarificationQuestions } from './clarificationQuestion.service';
 import { verifyAllRequirements } from './evidenceVerification.service';
 import { evaluateProjectCoverage } from './projectCoverage.service';
 import { ingestClientRequest } from './requestIngestion.service';
@@ -295,5 +305,160 @@ export async function checkAnalysisProjectCoverage(
     analysis: toAnalysisDTO(analysis),
     project: project ? toProjectDTO(project) : null,
     summary: coverage.summary,
+  };
+}
+
+export async function generateAnalysisQuestions(
+  userId: string,
+  analysisId: string
+): Promise<{ analysis: IAnalysisDTO; questions: IClarificationQuestionDTO[] }> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const project = await Project.findOne({ _id: analysis.projectId, userId: ownerId });
+  const projectCategory = project?.category ?? 'General';
+
+  const plainRequirements = mapPlainRequirements(analysis);
+  const plainAmbiguities = (analysis.ambiguities ?? []).map((amb) => ({
+    term: amb.term,
+    sourceEvidence: amb.sourceEvidence,
+    ambiguityType: amb.ambiguityType,
+    explanation: amb.explanation,
+    relatedRequirementId: amb.relatedRequirementId,
+    requiresClarification: amb.requiresClarification,
+  }));
+  const plainCoverage = (analysis.coverageDecisions ?? []).map((dec) => ({
+    decisionTitle: dec.decisionTitle,
+    description: dec.description,
+    category: dec.category,
+    priority: dec.priority,
+    coverageStatus: dec.coverageStatus,
+    relatedRequirementIds: [...(dec.relatedRequirementIds ?? [])],
+    reason: dec.reason,
+    suggestedClarification: dec.suggestedClarification,
+    isRequiredForProject: dec.isRequiredForProject,
+  }));
+
+  const existingQuestions = (analysis.clarificationQuestions ?? []).map((q) => ({
+    _id: q._id,
+    question: q.question,
+    description: q.description ?? '',
+    priority: q.priority,
+    category: q.category ?? 'General',
+    reason: q.reason ?? '',
+    relatedRequirementIds: [...(q.relatedRequirementIds ?? [])],
+    relatedDecisionIds: [...(q.relatedDecisionIds ?? [])],
+    sourceEvidence: q.sourceEvidence ?? '',
+    status: q.status ?? 'Pending',
+    createdAt: q.createdAt ?? new Date(),
+  }));
+
+  const updatedQuestions = generateClarificationQuestions({
+    projectCategory,
+    originalRequest: analysis.originalRequest,
+    requirements: plainRequirements,
+    ambiguities: plainAmbiguities,
+    coverageDecisions: plainCoverage,
+    existingQuestions,
+  });
+
+  analysis.clarificationQuestions = updatedQuestions;
+  analysis.markModified('clarificationQuestions');
+  await analysis.save();
+
+  const dto = toAnalysisDTO(analysis);
+  return {
+    analysis: dto,
+    questions: dto.clarificationQuestions,
+  };
+}
+
+export async function getAnalysisQuestions(
+  userId: string,
+  analysisId: string
+): Promise<{ questions: IClarificationQuestionDTO[] }> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  return {
+    questions: (analysis.clarificationQuestions ?? []).map(toClarificationQuestionDTO),
+  };
+}
+
+export async function updateAnalysisQuestion(
+  userId: string,
+  analysisId: string,
+  questionId: string,
+  updates: { question?: string; status?: string }
+): Promise<{ question: IClarificationQuestionDTO; analysis: IAnalysisDTO }> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+  assertValidObjectId(questionId, 'question ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({ _id: analysisId, userId: ownerId });
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const target = analysis.clarificationQuestions.find(
+    (q) => q._id && String(q._id) === questionId
+  );
+  if (!target) {
+    throw new ApiError(404, 'Clarification question not found.', 'QUESTION_NOT_FOUND');
+  }
+
+  let changed = false;
+
+  if (updates.question !== undefined) {
+    const trimmed = updates.question.trim();
+    if (trimmed.length < 5 || trimmed.length > 500) {
+      throw new ApiError(
+        400,
+        'Question text must be between 5 and 500 characters.',
+        'VALIDATION_ERROR'
+      );
+    }
+    target.question = trimmed;
+    changed = true;
+  }
+
+  if (updates.status !== undefined) {
+    const matched = QUESTION_STATUSES.find(
+      (s) => s.toLowerCase() === updates.status!.trim().toLowerCase()
+    );
+    if (!matched) {
+      throw new ApiError(
+        400,
+        'Invalid question status. Allowed values: Pending, Answered, Skipped.',
+        'INVALID_QUESTION_STATUS'
+      );
+    }
+    target.status = matched as QuestionStatus;
+    changed = true;
+  }
+
+  if (!changed) {
+    throw new ApiError(400, 'No valid question update fields were provided.', 'VALIDATION_ERROR');
+  }
+
+  analysis.markModified('clarificationQuestions');
+  await analysis.save();
+
+  return {
+    question: toClarificationQuestionDTO(target),
+    analysis: toAnalysisDTO(analysis),
   };
 }

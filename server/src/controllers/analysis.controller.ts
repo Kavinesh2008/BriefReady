@@ -1,12 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { IAnalysisDTO } from '../models/analysis.model';
+import type { IAnalysisDTO, IClarificationQuestionDTO } from '../models/analysis.model';
 import type { ProjectDTO } from '../models/project.model';
 import {
   checkAnalysisProjectCoverage,
   classifyAnalysisRequirements,
   createAnalysisForProject,
+  generateAnalysisQuestions,
   getAnalysesForProject,
   getAnalysisById,
+  getAnalysisQuestions,
+  updateAnalysisQuestion,
   verifyAnalysisEvidence,
   type AnalysisWithProjectResult,
   type CoverageAnalysisResult,
@@ -137,6 +140,75 @@ export async function projectCoverageController(
     const userId = requireUserId(req);
     const analysisId = String(req.params.analysisId ?? '');
     const result = await checkAnalysisProjectCoverage(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function generateQuestionsController(
+  req: Request,
+  res: Response<ApiResponse<{ analysis: IAnalysisDTO; questions: IClarificationQuestionDTO[] }>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await generateAnalysisQuestions(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getQuestionsController(
+  req: Request,
+  res: Response<ApiResponse<{ questions: IClarificationQuestionDTO[] }>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await getAnalysisQuestions(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateQuestionController(
+  req: Request,
+  res: Response<ApiResponse<{ question: IClarificationQuestionDTO; analysis: IAnalysisDTO }>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const questionId = String(req.params.questionId ?? '');
+
+    if (!isRecord(req.body)) {
+      throw new ApiError(400, 'Invalid request body.', 'VALIDATION_ERROR');
+    }
+
+    const result = await updateAnalysisQuestion(userId, analysisId, questionId, {
+      question: typeof req.body.question === 'string' ? req.body.question : undefined,
+      status: typeof req.body.status === 'string' ? req.body.status : undefined,
+    });
 
     res.status(200).json({
       success: true,

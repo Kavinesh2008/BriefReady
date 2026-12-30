@@ -31,11 +31,20 @@ export interface RequirementRecord {
   verificationStatus?: VerificationStatus;
 }
 
+export type QuestionStatus = 'Pending' | 'Answered' | 'Skipped';
+
 export interface ClarificationQuestion {
+  id: string;
   question: string;
-  reason?: string;
+  description: string;
   priority: 'High' | 'Medium' | 'Low';
-  relatedRequirement?: string;
+  category: string;
+  reason: string;
+  relatedRequirementIds: string[];
+  relatedDecisionIds: string[];
+  sourceEvidence?: string;
+  status: QuestionStatus;
+  createdAt: string;
 }
 
 export type CoverageStatus = 'Addressed' | 'Missing' | 'Needs Review' | 'Not Applicable';

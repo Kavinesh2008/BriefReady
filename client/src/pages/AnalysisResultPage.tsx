@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ClarificationQuestionsSection } from '@/components/analysis/ClarificationQuestionsSection';
 import { ProjectCoverageSection } from '@/components/analysis/ProjectCoverageSection';
 import {
   EmptyState,
@@ -26,12 +27,15 @@ import {
 import {
   checkProjectCoverage,
   classifyAnalysisRequirements,
+  generateClarificationQuestions,
   getAnalysisById,
+  updateAnalysisQuestion,
   verifyAnalysisEvidence,
 } from '@/services/analysisService';
 import { ApiClientError } from '@/services/apiClient';
 import type {
   AnalysisRecord,
+  QuestionStatus,
   RequirementRecord,
   RequirementStatus,
   VerificationStatus,
@@ -79,6 +83,7 @@ export function AnalysisResultPage() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isClassifying, setIsClassifying] = useState(false);
   const [isCheckingCoverage, setIsCheckingCoverage] = useState(false);
+  const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -173,6 +178,33 @@ export function AnalysisResultPage() {
     } finally {
       setIsCheckingCoverage(false);
     }
+  };
+
+  const handleGenerateQuestions = async () => {
+    if (!analysisId) return;
+    setIsGeneratingQuestions(true);
+    setActionError(null);
+    try {
+      const response = await generateClarificationQuestions(analysisId);
+      setAnalysis(response.data.analysis);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to generate clarification questions right now.';
+      setActionError(message);
+    } finally {
+      setIsGeneratingQuestions(false);
+    }
+  };
+
+  const handleUpdateQuestion = async (
+    questionId: string,
+    updates: { question?: string; status?: QuestionStatus }
+  ) => {
+    if (!analysisId) return;
+    const response = await updateAnalysisQuestion(analysisId, questionId, updates);
+    setAnalysis(response.data.analysis);
   };
 
   if (isLoading) {
@@ -517,6 +549,14 @@ export function AnalysisResultPage() {
         checklistUsed={analysis.coverageChecklistUsed}
         isChecking={isCheckingCoverage}
         onCheckCoverage={() => void handleCheckCoverage()}
+      />
+
+      {/* Prioritized Clarification Questions Section */}
+      <ClarificationQuestionsSection
+        questions={analysis.clarificationQuestions ?? []}
+        isGenerating={isGeneratingQuestions}
+        onGenerate={() => void handleGenerateQuestions()}
+        onUpdateQuestion={handleUpdateQuestion}
       />
     </div>
   );

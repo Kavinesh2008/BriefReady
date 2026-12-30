@@ -41,11 +41,35 @@ export interface IRequirementRecord {
   verificationStatus?: VerificationStatus;
 }
 
+export const QUESTION_STATUSES = ['Pending', 'Answered', 'Skipped'] as const;
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
+
 export interface IClarificationQuestion {
+  _id?: Types.ObjectId;
   question: string;
-  reason?: string;
-  priority: 'High' | 'Medium' | 'Low';
-  relatedRequirement?: string;
+  description: string;
+  priority: DecisionPriority;
+  category: string;
+  reason: string;
+  relatedRequirementIds: string[];
+  relatedDecisionIds: string[];
+  sourceEvidence?: string;
+  status: QuestionStatus;
+  createdAt: Date;
+}
+
+export interface IClarificationQuestionDTO {
+  id: string;
+  question: string;
+  description: string;
+  priority: DecisionPriority;
+  category: string;
+  reason: string;
+  relatedRequirementIds: string[];
+  relatedDecisionIds: string[];
+  sourceEvidence?: string;
+  status: QuestionStatus;
+  createdAt: string;
 }
 
 export const COVERAGE_STATUSES = [
@@ -290,25 +314,54 @@ const clarificationQuestionSchema = new Schema<IClarificationQuestion>(
       trim: true,
       maxlength: [500, 'Question must be 500 characters or fewer'],
     },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Description must be 1000 characters or fewer'],
+    },
+    priority: {
+      type: String,
+      enum: DECISION_PRIORITIES,
+      default: 'Medium',
+    },
+    category: {
+      type: String,
+      default: 'General',
+      trim: true,
+      maxlength: [100, 'Category must be 100 characters or fewer'],
+    },
     reason: {
       type: String,
       default: '',
       trim: true,
-      maxlength: [500, 'Reason must be 500 characters or fewer'],
+      maxlength: [1000, 'Reason must be 1000 characters or fewer'],
     },
-    priority: {
-      type: String,
-      enum: ['High', 'Medium', 'Low'],
-      default: 'Medium',
+    relatedRequirementIds: {
+      type: [String],
+      default: [],
     },
-    relatedRequirement: {
+    relatedDecisionIds: {
+      type: [String],
+      default: [],
+    },
+    sourceEvidence: {
       type: String,
       default: '',
       trim: true,
-      maxlength: [200, 'Related requirement must be 200 characters or fewer'],
+      maxlength: [2000, 'Source evidence must be 2000 characters or fewer'],
+    },
+    status: {
+      type: String,
+      enum: QUESTION_STATUSES,
+      default: 'Pending',
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now,
     },
   },
-  { _id: false }
+  { _id: true }
 );
 
 const analysisSchema = new Schema<IAnalysisDocument>(
@@ -409,12 +462,30 @@ export interface IAnalysisDTO {
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
-  clarificationQuestions: IClarificationQuestion[];
+  clarificationQuestions: IClarificationQuestionDTO[];
   generatedBrief: string;
   analysisStatus: AnalysisStatus;
   classifiedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export function toClarificationQuestionDTO(
+  q: IClarificationQuestion
+): IClarificationQuestionDTO {
+  return {
+    id: q._id ? String(q._id) : '',
+    question: q.question,
+    description: q.description ?? '',
+    priority: q.priority,
+    category: q.category ?? 'General',
+    reason: q.reason ?? '',
+    relatedRequirementIds: [...(q.relatedRequirementIds ?? [])],
+    relatedDecisionIds: [...(q.relatedDecisionIds ?? [])],
+    ...(q.sourceEvidence ? { sourceEvidence: q.sourceEvidence } : {}),
+    status: q.status ?? 'Pending',
+    createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString(),
+  };
 }
 
 export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
@@ -469,7 +540,9 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
     confirmedCount: analysis.confirmedCount,
     unclearCount: analysis.unclearCount,
     missingCount: analysis.missingCount,
-    clarificationQuestions: analysis.clarificationQuestions,
+    clarificationQuestions: (analysis.clarificationQuestions ?? []).map(
+      toClarificationQuestionDTO
+    ),
     generatedBrief: analysis.generatedBrief,
     analysisStatus: analysis.analysisStatus,
     ...(analysis.classifiedAt ? { classifiedAt: analysis.classifiedAt.toISOString() } : {}),
