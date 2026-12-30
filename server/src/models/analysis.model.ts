@@ -48,12 +48,47 @@ export interface IClarificationQuestion {
   relatedRequirement?: string;
 }
 
+export const COVERAGE_STATUSES = [
+  'Addressed',
+  'Missing',
+  'Needs Review',
+  'Not Applicable',
+] as const;
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
+
+export const DECISION_PRIORITIES = ['High', 'Medium', 'Low'] as const;
+export type DecisionPriority = (typeof DECISION_PRIORITIES)[number];
+
+export interface ICoverageDecisionRecord {
+  decisionTitle: string;
+  description: string;
+  category: string;
+  priority: DecisionPriority;
+  coverageStatus: CoverageStatus;
+  relatedRequirementIds: string[];
+  reason: string;
+  suggestedClarification: string;
+  isRequiredForProject: boolean;
+}
+
+export interface ICoverageSummary {
+  checklistUsed: string;
+  totalEvaluated: number;
+  addressedCount: number;
+  missingCount: number;
+  needsReviewCount: number;
+  notApplicableCount: number;
+}
+
 export interface IAnalysis {
   projectId: Types.ObjectId;
   userId: Types.ObjectId;
   originalRequest: string;
   requirements: IRequirementRecord[];
   ambiguities: IAmbiguityRecord[];
+  coverageDecisions: ICoverageDecisionRecord[];
+  coverageChecklistUsed?: string;
+  coverageCheckedAt?: Date;
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
@@ -193,6 +228,60 @@ const ambiguitySchema = new Schema<IAmbiguityRecord>(
   { _id: false }
 );
 
+const coverageDecisionSchema = new Schema<ICoverageDecisionRecord>(
+  {
+    decisionTitle: {
+      type: String,
+      required: [true, 'Decision title is required'],
+      trim: true,
+      maxlength: [200, 'Decision title must be 200 characters or fewer'],
+    },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Description must be 1000 characters or fewer'],
+    },
+    category: {
+      type: String,
+      default: 'General',
+      trim: true,
+      maxlength: [100, 'Category must be 100 characters or fewer'],
+    },
+    priority: {
+      type: String,
+      enum: DECISION_PRIORITIES,
+      default: 'Medium',
+    },
+    coverageStatus: {
+      type: String,
+      enum: COVERAGE_STATUSES,
+      required: [true, 'Coverage status is required'],
+    },
+    relatedRequirementIds: {
+      type: [String],
+      default: [],
+    },
+    reason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Reason must be 1000 characters or fewer'],
+    },
+    suggestedClarification: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [600, 'Suggested clarification must be 600 characters or fewer'],
+    },
+    isRequiredForProject: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { _id: false }
+);
+
 const clarificationQuestionSchema = new Schema<IClarificationQuestion>(
   {
     question: {
@@ -249,6 +338,19 @@ const analysisSchema = new Schema<IAnalysisDocument>(
       type: [ambiguitySchema],
       default: [],
     },
+    coverageDecisions: {
+      type: [coverageDecisionSchema],
+      default: [],
+    },
+    coverageChecklistUsed: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [120, 'Checklist name must be 120 characters or fewer'],
+    },
+    coverageCheckedAt: {
+      type: Date,
+    },
     confirmedCount: {
       type: Number,
       default: 0,
@@ -301,6 +403,9 @@ export interface IAnalysisDTO {
   originalRequest: string;
   requirements: IRequirementRecord[];
   ambiguities: IAmbiguityRecord[];
+  coverageDecisions: ICoverageDecisionRecord[];
+  coverageChecklistUsed?: string;
+  coverageCheckedAt?: string;
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
@@ -344,6 +449,23 @@ export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
       relatedRequirementId: amb.relatedRequirementId,
       requiresClarification: amb.requiresClarification,
     })),
+    coverageDecisions: (analysis.coverageDecisions ?? []).map((dec) => ({
+      decisionTitle: dec.decisionTitle,
+      description: dec.description,
+      category: dec.category,
+      priority: dec.priority,
+      coverageStatus: dec.coverageStatus,
+      relatedRequirementIds: [...(dec.relatedRequirementIds ?? [])],
+      reason: dec.reason,
+      suggestedClarification: dec.suggestedClarification,
+      isRequiredForProject: dec.isRequiredForProject,
+    })),
+    ...(analysis.coverageChecklistUsed
+      ? { coverageChecklistUsed: analysis.coverageChecklistUsed }
+      : {}),
+    ...(analysis.coverageCheckedAt
+      ? { coverageCheckedAt: analysis.coverageCheckedAt.toISOString() }
+      : {}),
     confirmedCount: analysis.confirmedCount,
     unclearCount: analysis.unclearCount,
     missingCount: analysis.missingCount,

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ProjectCoverageSection } from '@/components/analysis/ProjectCoverageSection';
 import {
   EmptyState,
   ErrorState,
@@ -23,6 +24,7 @@ import {
   type StatusBadgeVariant,
 } from '@/components/ui';
 import {
+  checkProjectCoverage,
   classifyAnalysisRequirements,
   getAnalysisById,
   verifyAnalysisEvidence,
@@ -76,6 +78,7 @@ export function AnalysisResultPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isClassifying, setIsClassifying] = useState(false);
+  const [isCheckingCoverage, setIsCheckingCoverage] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -150,6 +153,25 @@ export function AnalysisResultPage() {
       setActionError(message);
     } finally {
       setIsClassifying(false);
+    }
+  };
+
+  const handleCheckCoverage = async () => {
+    if (!analysisId) return;
+    setIsCheckingCoverage(true);
+    setActionError(null);
+    try {
+      const response = await checkProjectCoverage(analysisId);
+      setAnalysis(response.data.analysis);
+      if (response.data.project) setProject(response.data.project);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to evaluate project coverage right now.';
+      setActionError(message);
+    } finally {
+      setIsCheckingCoverage(false);
     }
   };
 
@@ -488,6 +510,14 @@ export function AnalysisResultPage() {
           </ul>
         )}
       </section>
+
+      {/* Context-Aware Project Coverage Section */}
+      <ProjectCoverageSection
+        decisions={analysis.coverageDecisions ?? []}
+        checklistUsed={analysis.coverageChecklistUsed}
+        isChecking={isCheckingCoverage}
+        onCheckCoverage={() => void handleCheckCoverage()}
+      />
     </div>
   );
 }

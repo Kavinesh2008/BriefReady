@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import { getDatabaseStatus } from '../config/database';
-import { Analysis, toAnalysisDTO, type IAnalysisDTO } from '../models/analysis.model';
+import { Analysis, toAnalysisDTO, type IAnalysisDTO, type ICoverageSummary } from '../models/analysis.model';
 import { Project, toProjectDTO, type ProjectDTO } from '../models/project.model';
 import { ApiError } from '../utils/apiError';
 import { verifyAllRequirements } from './evidenceVerification.service';
+import { evaluateProjectCoverage } from './projectCoverage.service';
 import { ingestClientRequest } from './requestIngestion.service';
 import { classifyRequirements } from './requirementClassification.service';
 import { extractCandidateRequirements } from './requirementExtraction.service';
@@ -16,6 +17,10 @@ export interface CreateAnalysisResult {
 export interface AnalysisWithProjectResult {
   analysis: IAnalysisDTO;
   project: ProjectDTO | null;
+}
+
+export interface CoverageAnalysisResult extends AnalysisWithProjectResult {
+  summary: ICoverageSummary;
 }
 
 function ensureDatabaseConnected(): void {
@@ -237,5 +242,58 @@ export async function classifyAnalysisRequirements(
   return {
     analysis: toAnalysisDTO(analysis),
     project: project ? toProjectDTO(project) : null,
+  };
+}
+
+export async function checkAnalysisProjectCoverage(
+  userId: string,
+  analysisId: string
+): Promise<CoverageAnalysisResult> {
+  ensureDatabaseConnected();
+  assertValidObjectId(analysisId, 'analysis ID');
+
+  const ownerId = new mongoose.Types.ObjectId(userId);
+  const analysis = await Analysis.findOne({
+    _id: analysisId,
+    userId: ownerId,
+  });
+
+  if (!analysis) {
+    throw new ApiError(404, 'Analysis not found.', 'ANALYSIS_NOT_FOUND');
+  }
+
+  const project = await Project.findOne({
+    _id: analysis.projectId,
+    userId: ownerId,
+  });
+
+  const projectCategory = project?.category ?? 'General';
+  const plainRequirements = mapPlainRequirements(analysis);
+  const plainAmbiguities = (analysis.ambiguities ?? []).map((amb) => ({
+    term: amb.term,
+    sourceEvidence: amb.sourceEvidence,
+    ambiguityType: amb.ambiguityType,
+    explanation: amb.explanation,
+    relatedRequirementId: amb.relatedRequirementId,
+    requiresClarification: amb.requiresClarification,
+  }));
+
+  const coverage = evaluateProjectCoverage(
+    projectCategory,
+    analysis.originalRequest,
+    plainRequirements,
+    plainAmbiguities
+  );
+
+  analysis.coverageDecisions = coverage.decisions;
+  analysis.coverageChecklistUsed = coverage.summary.checklistUsed;
+  analysis.coverageCheckedAt = coverage.checkedAt;
+  analysis.markModified('coverageDecisions');
+  await analysis.save();
+
+  return {
+    analysis: toAnalysisDTO(analysis),
+    project: project ? toProjectDTO(project) : null,
+    summary: coverage.summary,
   };
 }

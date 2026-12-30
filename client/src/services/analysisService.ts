@@ -2,6 +2,7 @@ import type { ApiResponse } from '@/types/api';
 import type {
   AnalysisRecord,
   AnalysisWithProjectResponse,
+  CoverageAnalysisResponse,
   CreateAnalysisResponse,
 } from '@/types/analysis';
 import type { ProjectRecord } from '@/types/project';
@@ -58,6 +59,17 @@ export function classifyAnalysisRequirements(
 ): Promise<ApiResponse<AnalysisWithProjectResponse>> {
   return apiRequest<AnalysisWithProjectResponse>(
     `/analyses/${encodeURIComponent(analysisId)}/classify`,
+    {
+      method: 'POST',
+    }
+  );
+}
+
+export function checkProjectCoverage(
+  analysisId: string
+): Promise<ApiResponse<CoverageAnalysisResponse>> {
+  return apiRequest<CoverageAnalysisResponse>(
+    `/analyses/${encodeURIComponent(analysisId)}/coverage`,
     {
       method: 'POST',
     }

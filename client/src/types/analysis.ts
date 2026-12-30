@@ -38,6 +38,30 @@ export interface ClarificationQuestion {
   relatedRequirement?: string;
 }
 
+export type CoverageStatus = 'Addressed' | 'Missing' | 'Needs Review' | 'Not Applicable';
+export type DecisionPriority = 'High' | 'Medium' | 'Low';
+
+export interface CoverageDecisionRecord {
+  decisionTitle: string;
+  description: string;
+  category: string;
+  priority: DecisionPriority;
+  coverageStatus: CoverageStatus;
+  relatedRequirementIds: string[];
+  reason: string;
+  suggestedClarification: string;
+  isRequiredForProject: boolean;
+}
+
+export interface CoverageSummary {
+  checklistUsed: string;
+  totalEvaluated: number;
+  addressedCount: number;
+  missingCount: number;
+  needsReviewCount: number;
+  notApplicableCount: number;
+}
+
 export interface AnalysisRecord {
   id: string;
   projectId: string;
@@ -45,6 +69,9 @@ export interface AnalysisRecord {
   originalRequest: string;
   requirements: RequirementRecord[];
   ambiguities: AmbiguityRecord[];
+  coverageDecisions: CoverageDecisionRecord[];
+  coverageChecklistUsed?: string;
+  coverageCheckedAt?: string;
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
@@ -54,6 +81,10 @@ export interface AnalysisRecord {
   classifiedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CoverageAnalysisResponse extends AnalysisWithProjectResponse {
+  summary: CoverageSummary;
 }
 
 export interface CreateAnalysisResponse {
