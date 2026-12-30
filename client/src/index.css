@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Palette — Deep Navy, Rich Violet, Electric Purple */
+  --color-navy-950: #110d24;
+  --color-navy-900: #1a1533;
+  --color-navy-800: #231d42;
+  --color-navy-700: #2f2856;
+  --color-navy-600: #423a70;
+
+  --color-violet-700: #4c2ed4;
+  --color-violet-600: #5b3df5;
+  --color-violet-500: #6d4cff;
+  --color-violet-400: #8f75ff;
+  --color-violet-100: #ede9fe;
+  --color-violet-50: #f5f3ff;
+
+  --color-purple-600: #7c3aed;
+  --color-purple-500: #8b5cf6;
+  --color-purple-400: #a78bfa;
+
+  /* Surfaces & Neutrals */
+  --color-surface-base: #f6f5fd;
+  --color-surface-card: #ffffff;
+  --color-surface-muted: #f2f1f9;
+  --color-border-subtle: #e7e4f4;
+  --color-border-strong: #d5d0e8;
+
+  /* Semantic Status Colors — Evidence-First Verification */
+  --color-confirmed-600: #059669;
+  --color-confirmed-500: #10b981;
+  --color-confirmed-50: #ecfdf5;
+
+  --color-unclear-600: #d97706;
+  --color-unclear-500: #f59e0b;
+  --color-unclear-50: #fffbeb;
+
+  --color-missing-600: #dc2626;
+  --color-missing-500: #ef4444;
+  --color-missing-50: #fef2f2;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgba(26, 21, 51, 0.04), 0 8px 24px -16px rgba(91, 61, 245, 0.14);
+  --shadow-card-hover: 0 4px 12px rgba(26, 21, 51, 0.06), 0 16px 32px -16px rgba(91, 61, 245, 0.22);
+  --shadow-hero: 0 20px 44px -20px rgba(26, 21, 51, 0.55);
+
+  /* Border Radii */
+  --radius-card: 1rem;
+  --radius-hero: 1.25rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--color-surface-base);
+    color: var(--color-navy-900);
+  }
+
+  * {
+    border-color: var(--color-border-subtle);
+  }
+}
+
+.br-hero-gradient {
+  background: radial-gradient(
+      circle at 82% 24%,
+      rgba(139, 92, 246, 0.48) 0%,
+      rgba(139, 92, 246, 0) 45%
+    ),
+    linear-gradient(125deg, #14102b 0%, #241957 48%, #4c2ed4 100%);
+}
+
+.br-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+
+.br-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
