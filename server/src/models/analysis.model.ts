@@ -144,7 +144,6 @@ const analysisSchema = new Schema<IAnalysisDocument>(
     originalRequest: {
       type: String,
       default: '',
-      trim: true,
       maxlength: [15000, 'Original request must be 15,000 characters or fewer'],
     },
     requirements: {
@@ -192,6 +191,48 @@ const analysisSchema = new Schema<IAnalysisDocument>(
 );
 
 analysisSchema.index({ projectId: 1, userId: 1, createdAt: -1 });
+
+export interface IAnalysisDTO {
+  id: string;
+  projectId: string;
+  userId: string;
+  originalRequest: string;
+  requirements: IRequirementRecord[];
+  confirmedCount: number;
+  unclearCount: number;
+  missingCount: number;
+  clarificationQuestions: IClarificationQuestion[];
+  generatedBrief: string;
+  analysisStatus: AnalysisStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function toAnalysisDTO(analysis: IAnalysisDocument): IAnalysisDTO {
+  return {
+    id: String(analysis._id),
+    projectId: String(analysis.projectId),
+    userId: String(analysis.userId),
+    originalRequest: analysis.originalRequest,
+    requirements: analysis.requirements.map((req) => ({
+      title: req.title,
+      description: req.description,
+      category: req.category,
+      status: req.status,
+      sourceEvidence: req.sourceEvidence,
+      verificationReason: req.verificationReason,
+      ...(req.confidence !== undefined ? { confidence: req.confidence } : {}),
+    })),
+    confirmedCount: analysis.confirmedCount,
+    unclearCount: analysis.unclearCount,
+    missingCount: analysis.missingCount,
+    clarificationQuestions: analysis.clarificationQuestions,
+    generatedBrief: analysis.generatedBrief,
+    analysisStatus: analysis.analysisStatus,
+    createdAt: analysis.createdAt.toISOString(),
+    updatedAt: analysis.updatedAt.toISOString(),
+  };
+}
 
 export const Analysis: Model<IAnalysisDocument> =
   (mongoose.models.Analysis as Model<IAnalysisDocument> | undefined) ??

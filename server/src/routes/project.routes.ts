@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import {
+  createAnalysisController,
+  getProjectAnalysesController,
+} from '../controllers/analysis.controller';
+import {
   createProjectController,
   deleteProjectController,
   getProjectByIdController,
@@ -19,6 +23,11 @@ projectRouter.get('/stats', getProjectStatsController);
 
 projectRouter.post('/', createProjectController);
 projectRouter.get('/', getProjectsController);
+
+// Nested analysis routes for an owned project
+projectRouter.post('/:projectId/analyses', createAnalysisController);
+projectRouter.get('/:projectId/analyses', getProjectAnalysesController);
+
 projectRouter.get('/:id', getProjectByIdController);
 projectRouter.put('/:id', updateProjectController);
 projectRouter.delete('/:id', deleteProjectController);

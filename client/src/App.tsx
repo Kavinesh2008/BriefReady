@@ -3,8 +3,10 @@ import { GuestRoute } from '@/components/auth/GuestRoute';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/layouts';
+import { AnalysisResultPage } from '@/pages/AnalysisResultPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { NewAnalysisPage } from '@/pages/NewAnalysisPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { SectionPlaceholderPage } from '@/pages/SectionPlaceholderPage';
@@ -48,10 +50,17 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SectionPlaceholderPage
-                    title="New Analysis"
-                    description="Submit vague client requests for Evidence-First Requirement Verification."
-                  />
+                  <NewAnalysisPage />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/analyses/:analysisId"
+            element={
+              <ProtectedRoute>
+                <AppLayout>
+                  <AnalysisResultPage />
                 </AppLayout>
               </ProtectedRoute>
             }

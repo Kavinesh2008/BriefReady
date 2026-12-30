@@ -58,7 +58,6 @@ const projectSchema = new Schema<IProjectDocument>(
     originalRequest: {
       type: String,
       default: '',
-      trim: true,
       maxlength: [15000, 'Original request must be 15,000 characters or fewer'],
     },
     status: {

@@ -1,0 +1,85 @@
+import type { NextFunction, Request, Response } from 'express';
+import type { IAnalysisDTO } from '../models/analysis.model';
+import type { ProjectDTO } from '../models/project.model';
+import {
+  createAnalysisForProject,
+  getAnalysesForProject,
+  getAnalysisById,
+  type AnalysisWithProjectResult,
+  type CreateAnalysisResult,
+} from '../services/analysis.service';
+import type { ApiResponse } from '../types/api.types';
+import { ApiError } from '../utils/apiError';
+import { isRecord } from '../utils/validation';
+
+function requireUserId(req: Request): string {
+  if (!req.user?.id) {
+    throw new ApiError(401, 'Authentication required.', 'AUTH_REQUIRED');
+  }
+  return req.user.id;
+}
+
+export async function createAnalysisController(
+  req: Request,
+  res: Response<ApiResponse<CreateAnalysisResult>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const projectId = String(req.params.projectId ?? '');
+    if (req.body !== undefined && !isRecord(req.body)) {
+      throw new ApiError(400, 'Invalid request body.', 'VALIDATION_ERROR');
+    }
+
+    const rawOriginalRequest = isRecord(req.body) ? req.body.originalRequest : undefined;
+    const result = await createAnalysisForProject(userId, projectId, rawOriginalRequest);
+
+    res.status(201).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAnalysisByIdController(
+  req: Request,
+  res: Response<ApiResponse<AnalysisWithProjectResult>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const analysisId = String(req.params.analysisId ?? '');
+    const result = await getAnalysisById(userId, analysisId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getProjectAnalysesController(
+  req: Request,
+  res: Response<ApiResponse<{ project: ProjectDTO; analyses: IAnalysisDTO[] }>>,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = requireUserId(req);
+    const projectId = String(req.params.projectId ?? '');
+    const result = await getAnalysesForProject(userId, projectId);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}

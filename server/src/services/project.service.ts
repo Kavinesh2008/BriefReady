@@ -97,7 +97,7 @@ export async function createProject(
   const name = input.name.trim();
   const description = (input.description ?? '').trim();
   const category = (input.category ?? '').trim() || 'General';
-  const originalRequest = (input.originalRequest ?? '').trim();
+  const originalRequest = input.originalRequest ?? '';
 
   if (!name) {
     throw new ApiError(400, 'Project name is required.', 'VALIDATION_ERROR');
@@ -241,7 +241,7 @@ export async function updateProject(
   }
 
   if (input.originalRequest !== undefined) {
-    const originalRequest = input.originalRequest.trim();
+    const originalRequest = input.originalRequest;
     if (originalRequest.length > 15000) {
       throw new ApiError(
         400,
