@@ -1,0 +1,198 @@
+import mongoose, { type Document, type Model, Schema, type Types } from 'mongoose';
+
+export const REQUIREMENT_STATUSES = ['Confirmed', 'Unclear', 'Missing'] as const;
+export type RequirementStatus = (typeof REQUIREMENT_STATUSES)[number];
+
+export const ANALYSIS_STATUSES = ['Pending', 'Completed', 'Failed'] as const;
+export type AnalysisStatus = (typeof ANALYSIS_STATUSES)[number];
+
+export interface IRequirementRecord {
+  title: string;
+  description: string;
+  category: string;
+  status: RequirementStatus;
+  sourceEvidence: string;
+  verificationReason: string;
+  confidence?: number;
+}
+
+export interface IClarificationQuestion {
+  question: string;
+  reason?: string;
+  priority: 'High' | 'Medium' | 'Low';
+  relatedRequirement?: string;
+}
+
+export interface IAnalysis {
+  projectId: Types.ObjectId;
+  userId: Types.ObjectId;
+  originalRequest: string;
+  requirements: IRequirementRecord[];
+  confirmedCount: number;
+  unclearCount: number;
+  missingCount: number;
+  clarificationQuestions: IClarificationQuestion[];
+  generatedBrief: string;
+  analysisStatus: AnalysisStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IAnalysisDocument extends IAnalysis, Document {}
+
+export const requirementSchema = new Schema<IRequirementRecord>(
+  {
+    title: {
+      type: String,
+      required: [true, 'Requirement title is required'],
+      trim: true,
+      maxlength: [200, 'Requirement title must be 200 characters or fewer'],
+    },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [2000, 'Requirement description must be 2000 characters or fewer'],
+    },
+    category: {
+      type: String,
+      default: 'General',
+      trim: true,
+      maxlength: [80, 'Requirement category must be 80 characters or fewer'],
+    },
+    status: {
+      type: String,
+      enum: {
+        values: REQUIREMENT_STATUSES,
+        message: 'Requirement status must be Confirmed, Unclear, or Missing',
+      },
+      required: [true, 'Requirement status is required'],
+    },
+    sourceEvidence: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [2000, 'Source evidence must be 2000 characters or fewer'],
+      validate: {
+        validator(this: IRequirementRecord, value: string) {
+          if (this.status === 'Confirmed') {
+            return typeof value === 'string' && value.trim().length > 0;
+          }
+          return true;
+        },
+        message: 'Confirmed requirements must include supporting sourceEvidence.',
+      },
+    },
+    verificationReason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [1000, 'Verification reason must be 1000 characters or fewer'],
+    },
+    confidence: {
+      type: Number,
+      min: [0, 'Confidence must be between 0 and 1'],
+      max: [1, 'Confidence must be between 0 and 1'],
+    },
+  },
+  { _id: false }
+);
+
+const clarificationQuestionSchema = new Schema<IClarificationQuestion>(
+  {
+    question: {
+      type: String,
+      required: [true, 'Question text is required'],
+      trim: true,
+      maxlength: [500, 'Question must be 500 characters or fewer'],
+    },
+    reason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [500, 'Reason must be 500 characters or fewer'],
+    },
+    priority: {
+      type: String,
+      enum: ['High', 'Medium', 'Low'],
+      default: 'Medium',
+    },
+    relatedRequirement: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [200, 'Related requirement must be 200 characters or fewer'],
+    },
+  },
+  { _id: false }
+);
+
+const analysisSchema = new Schema<IAnalysisDocument>(
+  {
+    projectId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Project',
+      required: [true, 'projectId is required'],
+      index: true,
+    },
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'userId is required'],
+      index: true,
+    },
+    originalRequest: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [15000, 'Original request must be 15,000 characters or fewer'],
+    },
+    requirements: {
+      type: [requirementSchema],
+      default: [],
+    },
+    confirmedCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    unclearCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    missingCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    clarificationQuestions: {
+      type: [clarificationQuestionSchema],
+      default: [],
+    },
+    generatedBrief: {
+      type: String,
+      default: '',
+      maxlength: [50000, 'Generated brief must be 50,000 characters or fewer'],
+    },
+    analysisStatus: {
+      type: String,
+      enum: {
+        values: ANALYSIS_STATUSES,
+        message: 'Analysis status must be Pending, Completed, or Failed',
+      },
+      default: 'Pending',
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+  }
+);
+
+analysisSchema.index({ projectId: 1, userId: 1, createdAt: -1 });
+
+export const Analysis: Model<IAnalysisDocument> =
+  (mongoose.models.Analysis as Model<IAnalysisDocument> | undefined) ??
+  mongoose.model<IAnalysisDocument>('Analysis', analysisSchema);

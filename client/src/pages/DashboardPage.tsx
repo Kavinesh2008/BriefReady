@@ -19,13 +19,21 @@ import { formatTimestamp } from '@/utils/formatters';
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const { metrics, recentProjects, distribution, hasProjectData } = useDashboardData();
-  const { health, lastCheckedAt, isLoading, error, refresh } = useHealthCheck();
+  const {
+    stats,
+    recentProjects,
+    isLoading: isDashboardLoading,
+    error: dashboardError,
+    refresh: refreshDashboard,
+  } = useDashboardData();
+  const { health, lastCheckedAt, isLoading: isHealthLoading, error: healthError, refresh: refreshHealth } =
+    useHealthCheck();
 
-  const isApiOnline = Boolean(health && !error);
+  const isRefreshing = isDashboardLoading || isHealthLoading;
+  const isApiOnline = Boolean(health && !healthError);
   const dbStatus = health?.database.status ?? 'disconnected';
 
-  const dbVariant: StatusBadgeVariant = isLoading
+  const dbVariant: StatusBadgeVariant = isHealthLoading
     ? 'neutral'
     : dbStatus === 'connected'
       ? 'confirmed'
@@ -33,7 +41,7 @@ export function DashboardPage() {
         ? 'unclear'
         : 'missing';
 
-  const dbLabel = isLoading
+  const dbLabel = isHealthLoading
     ? 'DB: Checking'
     : dbStatus === 'connected'
       ? 'DB: Connected'
@@ -42,6 +50,10 @@ export function DashboardPage() {
         : dbStatus === 'connecting'
           ? 'DB: Connecting'
           : 'DB: Disconnected';
+
+  const handleRefreshAll = () => {
+    void Promise.all([refreshHealth(), refreshDashboard()]);
+  };
 
   return (
     <div className="space-y-6">
@@ -54,19 +66,18 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge
               dot
-              variant={isLoading ? 'neutral' : isApiOnline ? 'confirmed' : 'missing'}
-              icon={undefined}
-              label={isLoading ? 'API: Checking' : isApiOnline ? 'API: Online' : 'API: Offline'}
+              variant={isHealthLoading ? 'neutral' : isApiOnline ? 'confirmed' : 'missing'}
+              label={isHealthLoading ? 'API: Checking' : isApiOnline ? 'API: Online' : 'API: Offline'}
             />
             <StatusBadge dot variant={dbVariant} label={dbLabel} />
             <SecondaryButton
               size="sm"
               variant="ghost"
-              onClick={() => void refresh()}
-              isLoading={isLoading}
+              onClick={handleRefreshAll}
+              isLoading={isRefreshing}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             >
-              Refresh Status
+              Refresh
             </SecondaryButton>
           </div>
         }
@@ -75,25 +86,25 @@ export function DashboardPage() {
       {/* Welcome Hero Banner */}
       <DashboardHeroBanner />
 
-      {/* Live Backend Connectivity Error Banner (non-blocking) */}
-      {error && !isLoading && (
+      {/* Live Error Feedback */}
+      {(healthError || dashboardError) && !isRefreshing && (
         <ErrorState
-          title="Backend API unreachable"
-          message={`${error}. The dashboard remains usable in empty state while MongoDB or the API server is unavailable.`}
-          onRetry={() => void refresh()}
+          title="Unable to load live project data"
+          message={healthError ?? dashboardError ?? 'Please verify backend and MongoDB connectivity.'}
+          onRetry={handleRefreshAll}
         />
       )}
 
       {/* 4 Analytics Metric Cards */}
-      <DashboardMetricGrid metrics={metrics} />
+      <DashboardMetricGrid stats={stats} isLoading={isDashboardLoading} />
 
       {/* Balanced Grid: Recent Projects & Project Analytics */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-6">
-          <RecentProjectsPanel projects={recentProjects} />
+          <RecentProjectsPanel projects={recentProjects} isLoading={isDashboardLoading} />
         </div>
         <div className="lg:col-span-6">
-          <ProjectAnalyticsPanel distribution={distribution} hasData={hasProjectData} />
+          <ProjectAnalyticsPanel stats={stats} />
         </div>
       </div>
 

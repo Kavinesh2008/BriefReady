@@ -5,6 +5,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/layouts';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { ProjectsPage } from '@/pages/ProjectsPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { SectionPlaceholderPage } from '@/pages/SectionPlaceholderPage';
 
@@ -60,10 +61,7 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SectionPlaceholderPage
-                    title="My Projects"
-                    description="Manage analyzed projects, briefs, and verification history."
-                  />
+                  <ProjectsPage />
                 </AppLayout>
               </ProtectedRoute>
             }

@@ -1,31 +1,10 @@
-export type RequirementClassification = 'confirmed' | 'unclear' | 'missing';
-
-export type ProjectAnalysisStatus = 'draft' | 'in_progress' | 'analyzed' | 'completed';
-
-export interface DashboardProjectSummary {
-  id: string;
-  name: string;
-  category: string;
-  updatedAt: string;
-  status: ProjectAnalysisStatus;
-}
-
-export interface DashboardMetricsSummary {
-  totalProjects: number;
-  analyzedBriefs: number;
-  questionsGenerated: number;
-  verificationStatus: 'no_data' | 'pending' | 'verified';
-}
-
-export interface RequirementDistribution {
-  confirmed: number;
-  unclear: number;
-  missing: number;
-}
+import type { ProjectRecord, ProjectStats } from './project';
 
 export interface DashboardDataState {
-  metrics: DashboardMetricsSummary;
-  recentProjects: DashboardProjectSummary[];
-  distribution: RequirementDistribution;
+  stats: ProjectStats;
+  recentProjects: ProjectRecord[];
+  isLoading: boolean;
+  error: string | null;
   hasProjectData: boolean;
+  refresh: () => Promise<void>;
 }
