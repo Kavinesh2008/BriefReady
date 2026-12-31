@@ -1,271 +1,611 @@
-# BriefReady — Verified Scope Intelligence (VSI)
 
-> **From vague client requests to verified project clarity.**
+<div align="center">
 
-BriefReady transforms vague client requests into structured, evidence-backed project briefs using **Evidence-First Requirement Verification**. Every extracted requirement is tied to an exact verbatim quotation from the client's original text, classified as **Confirmed**, **Unclear**, or **Missing**, checked against category-specific decision checklists, converted into prioritized clarification questions, and compiled into an editable project brief with PDF and print export.
+<img src="https://capsule-render.vercel.app/api?type=waving&height=280&color=0:080D1F,35:312E81,70:6D28D9,100:A78BFA&text=BriefReady&fontSize=76&fontColor=FFFFFF&fontAlignY=38&desc=VERIFIED%20SCOPE%20INTELLIGENCE&descSize=19&descAlignY=60&animation=fadeIn" width="100%"/>
+
+### From Vague Client Requests to Verified Project Clarity.
+
+**Transform unstructured project requirements into organized, understandable, and actionable project briefs.**
+
+<br/>
+
+[![Live Demo](https://img.shields.io/badge/Live%20Application-Visit%20BriefReady-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://brief-ready-theta-jet.vercel.app/)
+[![GitHub](https://img.shields.io/badge/Source%20Code-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/Kavinesh2008/BriefReady)
+
+<br/>
+
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
+
+<br/>
+
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=16&duration=2600&pause=800&color=A78BFA&center=true&vCenter=true&width=750&lines=Clarity+Before+Code.;Understand+Requirements.+Reduce+Ambiguity.;Turn+Conversations+Into+Structured+Briefs.;Build+Projects+With+Confidence." alt="BriefReady animated tagline"/>
+
+<br/>
+
+**HACKTHEFUTURE 2026–27**
+
+</div>
 
 ---
 
-## 1. Problem Statement
+<div align="center">
 
-Freelancers, agencies, and software teams frequently receive informal, ambiguous client messages such as:
+# ◈ THE PROBLEM WITH PROJECT REQUIREMENTS
 
-> *"We need a modern website for our bakery quickly. It should have a menu page and contact form. Maybe online ordering later. I'll provide the photos."*
+</div>
 
-Jumping straight into development causes scope creep, missed deadlines, disputed deliverables, and unpaid rework because tentative ideas, vague expectations, and missing project decisions are treated as confirmed facts.
+A client says:
 
-## 2. Solution Description
+> "I need a modern website for my business. It should look professional, have all the important features, and work smoothly."
 
-BriefReady enforces an **Evidence-First** workflow:
-- Stores the client's original request verbatim (preserving wording, punctuation, capitalization, and line breaks).
-- Never marks a candidate requirement as `Confirmed` without an exact substring quotation and passing verification checks.
-- Keeps tentative, negated, contradictory, and ambiguous items clearly flagged for review.
-- Separates unanswered **Missing Decisions** from actual client statements (never fabricating source quotations).
-- Uses `To be confirmed` whenever details are unknown instead of inventing dates, budgets, or deliverables.
+Sounds simple, right?
 
-## 3. Core Features
+But what does *modern* mean? Which features are important? Who are the intended users? Is authentication required? What are the actual deliverables?
 
-- **Secure Authentication**: Registration, login, logout, and session persistence via bcryptjs-hashed passwords and signed JWT stored in **HTTP-only cookies** (no tokens in `localStorage`).
-- **Project Management**: Full CRUD with pagination, search, status filtering (`Draft`, `Analyzed`, `Completed`), ownership isolation, and cascade deletion of associated analyses.
-- **Live Dashboard**: Real `/api/health` connectivity status and real MongoDB-derived project statistics (`Total`, `Draft`, `Analyzed`, `Completed`) and recent projects.
-- **Verbatim Request Ingestion**: Stores `originalRequest` unmodified while building a separate `normalizedText` copy for processing.
-- **Unified 7-Tab Verification Workspace**: `Overview`, `Original Request` (with quotation highlighting & copy), `Requirements` (filterable), `Evidence Verification`, `Project Coverage`, `Clarification Questions`, and `Project Brief`.
-- **Report Export**: Multi-page branded **PDF export** (`jsPDF`) with page numbers and a clean **Print-Friendly View** (`@media print`).
-- **Responsive Design System**: Deep navy, rich violet, electric purple, and soft lavender-white SaaS interface built with Tailwind CSS v4 and 17 reusable UI components.
+A few vague sentences can turn into weeks of misunderstandings, unexpected changes, missed expectations, and project delays.
 
-## 4. Five Intelligence Engines
+**The problem isn't always the development. Sometimes, it's the lack of clarity before development even begins.**
 
-All five engines run deterministically on the backend with zero external AI API key required:
+### The challenges
 
-1. **Candidate Requirement Extraction** (`server/src/services/requirementExtraction.service.ts`) — Extracts deliverables, features, technical constraints, dates/vague timelines, client/developer responsibilities, design preferences, and tentative requests. Enforces `originalRequest.includes(sourceEvidence)`.
-2. **Source Evidence Verification Engine** (`server/src/services/evidenceVerification.service.ts`) — Runs 5 checks: exact substring matching, meaning support, tentative wording detection, negation detection, and cross-sentence contradiction detection (`Verified`, `Needs Review`, `Unsupported`, `Contradictory`).
-3. **Three-Status Classification & Ambiguity Detection** (`requirementClassification.service.ts`, `ambiguityDetection.service.ts`) — Classifies every item into `Confirmed`, `Unclear`, or `Missing`, records structured ambiguities, and never promotes unsupported, tentative, negated, or contradictory items to `Confirmed`.
-4. **Context-Aware Project Coverage Engine** (`server/src/services/projectCoverage.service.ts`) — Evaluates requests against category-specific checklists (**Website Development**, **E-commerce Website**, **Mobile Application**, **General Software Project**, and **General Checklist** fallback), avoiding duplicates and marking addressed items (e.g., client-provided photos) accurately.
-5. **Clarification Question & Project Brief Engines** (`clarificationQuestion.service.ts`, `projectBrief.service.ts`) — Generates prioritized (`High`/`Medium`/`Low`), single-decision client questions (preserving `Answered`/`Skipped` statuses on re-run) and compiles a 10-section editable project brief with versioning (`briefVersion`, `briefStatus`).
+| Challenge | What can go wrong? |
+|---|---|
+| Ambiguous requirements | Different interpretations of the same request |
+| Missing information | Important project details remain undefined |
+| Unconfirmed expectations | Developers assume things the client never approved |
+| Conflicting requirements | Two requirements contradict each other |
+| Unstructured communication | Difficult to convert conversations into specifications |
+| Scope uncertainty | Uncontrolled changes during development |
 
-## 5. Seven-Stage Workflow
+---
 
-1. **Ingest** client request verbatim.
-2. **Extract** unverified candidate requirements with exact quotations.
-3. **Verify** source evidence, meaning support, tentative, negation, and contradictions.
-4. **Classify** requirements into Confirmed, Unclear, and Missing decisions + detect ambiguities.
-5. **Check Coverage** against the project category's decision checklist.
-6. **Generate Questions** prioritized for client clarification (edit, copy, Answered, Skip).
-7. **Build & Export Brief** — edit sections, save versions, print, or export a multi-page PDF report.
+# ◈ INTRODUCING BRIEFREADY
 
-## 6. Technology Stack
+<div align="center">
 
-| Layer | Technologies |
-| --- | --- |
-| Frontend | React 19, TypeScript, Vite 6, Tailwind CSS v4, React Router 7, Lucide React, jsPDF |
-| Backend | Node.js, Express 5, TypeScript, Mongoose 8, `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `cors`, `dotenv` |
+<img src="https://capsule-render.vercel.app/api?type=rect&height=3&color=0:7C3AED,50:A78BFA,100:38BDF8" width="75%"/>
+
+### Don't Start With Assumptions. Start With Clarity.
+
+</div>
+
+**BriefReady** is a Verified Scope Intelligence platform designed to transform vague client requirements into structured, understandable, and reviewable project briefs.
+
+It helps identify what is clearly specified, what needs clarification, and what information is missing before a project moves forward.
+
+Rather than treating every client statement as a confirmed requirement, BriefReady introduces a structured approach to requirement understanding.
+
+### Our central idea
+
+<blockquote>
+A project should not move forward based on assumptions when its requirements can first be understood, questioned, and verified.
+</blockquote>
+
+---
+
+# ◈ HOW BRIEFREADY WORKS
+
+The platform follows a structured requirement-to-clarity workflow.
+
+```mermaid
+flowchart TD
+    A["Client Project Idea"] --> B["Requirement Submission"]
+    B --> C["Requirement Analysis"]
+    C --> D["Requirement Classification"]
+
+    D --> E["Confirmed Requirements"]
+    D --> F["Unclear Requirements"]
+    D --> G["Missing Information"]
+
+    F --> H["Clarification Questions"]
+    G --> H
+
+    E --> I["Structured Project Understanding"]
+    H --> I
+
+    I --> J["Project Brief Generation"]
+    J --> K["Review and Project Management"]
+
+    style A fill:#312E81,color:#fff
+    style C fill:#6D28D9,color:#fff
+    style E fill:#047857,color:#fff
+    style F fill:#B45309,color:#fff
+    style G fill:#BE123C,color:#fff
+    style J fill:#4338CA,color:#fff
+    style K fill:#075985,color:#fff
+```
+
+### The seven-stage journey
+
+| Stage | Process | Purpose |
+|---|---|---|
+| 01 | Project Creation | Establish the project |
+| 02 | Requirement Submission | Capture client expectations |
+| 03 | Requirement Analysis | Examine submitted information |
+| 04 | Classification | Organize requirement clarity |
+| 05 | Clarification | Identify questions and missing details |
+| 06 | Brief Generation | Organize the project understanding |
+| 07 | Project Management | Track and manage the project |
+
+---
+
+# ◈ THE CORE INTELLIGENCE — THREE CLARITY STATES
+
+One of BriefReady's central concepts is separating requirements according to their level of clarity.
+
+<div align="center">
+
+### 🟢 CONFIRMED
+
+**Clearly specified information**
+
+Requirements that contain sufficiently clear information to understand what is expected.
+
+### 🟠 UNCLEAR
+
+**Information requiring clarification**
+
+Requirements that may have multiple interpretations or lack sufficient detail.
+
+### 🔴 MISSING
+
+**Information not provided**
+
+Important project information that has not been specified in the submitted requirements.
+
+</div>
+
+### Why does this matter?
+
+Consider a client requesting an e-commerce website.
+
+| Client statement | Classification |
+|---|---|
+| "Customers should be able to browse products." | 🟢 Confirmed |
+| "The website should have a modern design." | 🟠 Unclear |
+| No payment method is mentioned. | 🔴 Missing |
+
+Instead of silently making assumptions, BriefReady makes these information gaps visible.
+
+---
+
+# ◈ KEY PLATFORM CAPABILITIES
+
+### 01 — Secure User Authentication
+
+A dedicated authentication flow provides user registration and login using password hashing and token-based authentication.
+
+- User registration.
+- Secure password hashing.
+- JWT-based authentication.
+- Protected application access.
+
+### 02 — Project Management
+
+Create and organize project information through an authenticated dashboard.
+
+- Create projects.
+- Manage project information.
+- Access project records.
+- Track project status.
+
+### 03 — Requirement Intelligence
+
+Convert submitted client information into a more structured understanding.
+
+- Accept client requirement descriptions.
+- Extract and organize requirement information.
+- Classify requirements by clarity.
+- Identify ambiguous information.
+- Highlight missing details.
+
+### 04 — Clarification Question Generation
+
+Unclear and missing information should not remain hidden.
+
+BriefReady helps surface questions that can be used to clarify expectations and improve project understanding.
+
+### 05 — Structured Project Brief
+
+Bring the analysis together into an organized project brief.
+
+The objective is to make project expectations easier to understand and review before development progresses.
+
+### 06 — Persistent Project Data
+
+MongoDB provides persistent storage for application information, including user, project, and analysis records.
+
+---
+
+# ◈ THE PRODUCT EXPERIENCE
+
+<div align="center">
+
+### One workspace. Better project clarity.
+
+</div>
+
+BriefReady brings the project lifecycle into a centralized application experience.
+
+| Workspace | Purpose |
+|---|---|
+| Authentication | Secure account access |
+| Dashboard | Central project overview |
+| Project Management | Organize project records |
+| Requirement Analysis | Understand client requirements |
+| Clarity Classification | Identify confirmed, unclear, and missing information |
+| Project Brief | Present structured project understanding |
+
+---
+
+# ◈ SYSTEM ARCHITECTURE
+
+BriefReady uses a full-stack architecture that separates the user interface, application services, and persistent data storage.
+
+```mermaid
+flowchart TB
+    U["👤 User"]
+
+    subgraph FRONTEND["FRONTEND — PRESENTATION"]
+        A["React"]
+        B["TypeScript"]
+        C["Tailwind CSS"]
+        D["Interactive Application"]
+    end
+
+    subgraph BACKEND["BACKEND — APPLICATION SERVICES"]
+        E["Node.js"]
+        F["Express.js"]
+        G["REST API"]
+        H["Authentication"]
+        I["Project Management"]
+        J["Requirement Analysis"]
+    end
+
+    subgraph DATA["DATABASE — PERSISTENCE"]
+        K[("MongoDB Atlas")]
+        L["User Model"]
+        M["Project Model"]
+        N["Analysis Model"]
+    end
+
+    U --> D
+    A --> D
+    B --> D
+    C --> D
+
+    D <--> G
+    G --> F
+    F --> E
+
+    E --> H
+    E --> I
+    E --> J
+
+    H <--> K
+    I <--> K
+    J <--> K
+
+    K --> L
+    K --> M
+    K --> N
+
+    style FRONTEND fill:#312E81,stroke:#818CF8,color:#FFFFFF
+    style BACKEND fill:#164E63,stroke:#38BDF8,color:#FFFFFF
+    style DATA fill:#14532D,stroke:#4ADE80,color:#FFFFFF
+```
+
+### Architecture breakdown
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Frontend | React | User interface |
+| Language | TypeScript | Type-safe frontend development |
+| Styling | Tailwind CSS | Responsive interface styling |
+| Runtime | Node.js | Backend execution |
+| Backend | Express.js | Application services |
+| API | REST APIs | Client-server communication |
+| Database | MongoDB Atlas | Persistent data storage |
+| ODM | Mongoose | MongoDB data modelling |
+| Authentication | JWT + bcrypt | Token authentication and password hashing |
+| Deployment | Vercel + Render | Application hosting |
+
+---
+
+# ◈ DATABASE DESIGN
+
+BriefReady organizes its core application data through three primary models.
+
+```mermaid
+erDiagram
+    USER ||--o{ PROJECT : creates
+    PROJECT ||--o{ ANALYSIS : contains
+
+    USER {
+        ObjectId id
+        string name
+        string email
+        string password
+    }
+
+    PROJECT {
+        ObjectId id
+        ObjectId userId
+        string projectName
+        string description
+        string status
+    }
+
+    ANALYSIS {
+        ObjectId id
+        ObjectId projectId
+        string requirements
+        string classification
+        string analysisResult
+    }
+```
+
+| Model | Responsibility |
+|---|---|
+| User | User account information |
+| Project | Project information and ownership |
+| Analysis | Requirement analysis information |
+
+*The diagram represents the high-level data relationships; refer to the source models for the exact implemented schema fields.*
+
+---
+
+# ◈ TECHNOLOGY STACK
+
+<div align="center">
+
+### Built with modern web technologies
+
+</div>
+
+| Technology | Role |
+|---|---|
+| React | Component-based frontend |
+| TypeScript | Type-safe application development |
+| Tailwind CSS | Modern responsive styling |
+| Node.js | Server-side JavaScript runtime |
+| Express.js | Backend framework |
+| MongoDB Atlas | Cloud database |
+| Mongoose | Database modelling |
+| JWT | Authentication tokens |
+| bcrypt | Password hashing |
+| Vercel | Frontend deployment |
+| Render | Backend deployment |
+| Git & GitHub | Version control and collaboration |
+
+---
+
+# ◈ DEPLOYMENT
+
+<div align="center">
+
+### Experience BriefReady
+
+[![Live Application](https://img.shields.io/badge/OPEN%20APPLICATION-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://brief-ready-theta-jet.vercel.app/)
+
+[![Backend](https://img.shields.io/badge/BACKEND%20SERVICE-0F766E?style=for-the-badge&logo=render&logoColor=white)](https://briefready-api-z0cj.onrender.com/)
+
+[![Source Code](https://img.shields.io/badge/VIEW%20SOURCE%20CODE-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Kavinesh2008/BriefReady)
+
+</div>
+
+| Component | Hosting |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
 | Database | MongoDB Atlas |
-| Deployment | Vercel (`client/`) + Render (`server/`) |
+| Source Code | GitHub |
 
-## 7. System Architecture
+---
 
-- **Frontend (`client/`)**: Typed `apiClient` using `fetch` with `credentials: 'include'`, centralized `AuthContext`, `ProtectedRoute` / `GuestRoute` guards, modular layout shell (`AppLayout`, `Sidebar`, `TopNavbar`), and 17 reusable UI components.
-- **Backend (`server/`)**: Layered Express architecture (`config/` → `routes/` → `middleware/` → `controllers/` → `services/` → `models/` → `utils/`). All project and analysis routes require `requireAuth` and enforce `userId` ownership from the verified JWT cookie.
-- **Database**: `User`, `Project`, and `Analysis` collections with ObjectId references, compound indexes, schema validation, and cascade analysis deletion when a project is deleted.
+# ◈ PROJECT STRUCTURE
 
-## 8. Folder Structure
+The project is organized into separate frontend and backend application areas.
 
 ```text
 BriefReady/
-├── media/                          # Design reference images
-│   ├── dashboard-reference.png
-│   ├── briefready-uiux-overview.png
-│   └── briefready-screen-reference.png
-├── client/                         # React + TypeScript + Vite + Tailwind CSS
+│
+├── client/
+│   ├── public/
 │   ├── src/
-│   │   ├── components/             # auth/, analysis/, common/, dashboard/, projects/, ui/
-│   │   ├── context/                # AuthContext.tsx
-│   │   ├── hooks/                  # useAuth, useDashboardData, useHealthCheck
-│   │   ├── layouts/                # AppLayout, AuthLayout, Sidebar, TopNavbar, etc.
-│   │   ├── pages/                  # Dashboard, Login, Register, Projects, NewAnalysis,
-│   │   │                           # AnalysisResultPage (7-tab workspace), WorkspaceHubPage, Settings
-│   │   ├── services/               # apiClient, authService, projectService, analysisService, healthService
-│   │   ├── types/                  # TypeScript interfaces
-│   │   └── utils/                  # exportReportPdf.ts, formatters.ts
-│   ├── .env.example
-│   ├── vercel.json                 # SPA routing fallback for Vercel
-│   └── package.json
-├── server/                         # Node.js + Express + TypeScript + Mongoose
-│   ├── src/
-│   │   ├── config/                 # env.ts, database.ts
-│   │   ├── controllers/            # auth, project, analysis, health
-│   │   ├── middleware/             # auth.middleware, errorHandler, notFound
-│   │   ├── models/                 # user.model, project.model, analysis.model
-│   │   ├── routes/                 # index, auth, project, analysis, health
-│   │   ├── services/               # auth, project, analysis, ingestion, extraction,
-│   │   │                           # verification, ambiguity, classification, coverage,
-│   │   │                           # questions, brief, health
-│   │   ├── types/                  # api.types.ts, express.d.ts
-│   │   └── utils/                  # apiError, jwt, logger, validation
-│   ├── .env.example
-│   └── package.json
-├── .env.example
-├── .gitignore
-├── package.json
-├── render.yaml                     # Render production backend blueprint
-└── README.md
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   ├── hooks/
+│   │   └── ...
+│   ├── package.json
+│   └── ...
+│
+├── server/
+│   ├── models/
+│   ├── routes/
+│   ├── middleware/
+│   ├── controllers/
+│   ├── index.js
+│   └── ...
+│
+├── README.md
+└── ...
 ```
 
-## 9. Design References
+*Illustrative structure: directory and file names should be aligned with the current repository.*
 
-Design guidance is stored in `media/`:
-- `media/dashboard-reference.png` (primary dashboard layout authority)
-- `media/briefready-uiux-overview.png` (product identity & screen flows)
-- `media/briefready-screen-reference.png` (auth, projects, settings, mobile views)
+---
 
-*(Actual live application screenshots can be captured once MongoDB Atlas and local `.env` files are configured.)*
-
-## 10. Local Installation Instructions
+# ◈ RUN LOCALLY
 
 ### Prerequisites
-- **Node.js** 20+ (verified on v24.16.0)
-- **npm** 10+
-- **MongoDB Atlas** cluster (or local MongoDB URI)
 
-### Step 1 — Install Dependencies
+- Node.js and npm
+- MongoDB connection
+- Git
 
-```bash
-npm --prefix server install
-npm --prefix client install
-```
-
-### Step 2 — Configure Environment Variables
-
-Copy the example files (never commit `.env` files):
+### 1. Clone the repository
 
 ```bash
-cp server/.env.example server/.env
-cp client/.env.example client/.env
+git clone https://github.com/Kavinesh2008/BriefReady.git
+cd BriefReady
 ```
 
-Edit `server/.env`:
+### 2. Install dependencies
+
+Install the dependencies in the frontend and backend directories using their respective package files.
+
+```bash
+cd client
+npm install
+```
+
+```bash
+cd ../server
+npm install
+```
+
+### 3. Configure environment variables
+
+Configure the required environment variables using the names expected by your application.
+
+Typical configuration includes:
 
 ```env
-NODE_ENV=development
-PORT=5000
-APP_NAME=BriefReady API
-CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/briefready?retryWrites=true&w=majority
-JWT_SECRET=<replace-with-a-long-random-secret>
-JWT_EXPIRES_IN=7d
-COOKIE_NAME=briefready_token
-COOKIE_SECURE=false
-COOKIE_SAME_SITE=lax
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_secret
+PORT=your_backend_port
 ```
 
-Edit `client/.env`:
+Do not commit real credentials or `.env` files.
 
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
-```
+### 4. Start the backend
 
-### Step 3 — Start Development Servers
+From the backend directory, run the appropriate development script defined in its `package.json`.
 
-Run in two terminals:
+### 5. Start the frontend
+
+From the client directory, run:
 
 ```bash
-# Terminal 1 — Backend (http://localhost:5000)
-npm run dev:server
-
-# Terminal 2 — Frontend (http://localhost:5173)
-npm run dev:client
+npm run dev
 ```
 
-### Step 4 — Verify Health Endpoint
+Open the local frontend address displayed by Vite in your terminal.
 
-```bash
-curl http://localhost:5000/api/health
-```
+---
 
-### Root Scripts
+# ◈ THE NEXT EVOLUTION — ROUND 3
 
-| Command | Description |
-| --- | --- |
-| `npm run dev:server` | Start Express API in watch mode (`tsx watch`) |
-| `npm run dev:client` | Start Vite React development server |
-| `npm run typecheck` | Run TypeScript checks for both `server` and `client` |
-| `npm run build` | Build both `server` (`dist/`) and `client` (`dist/`) |
+BriefReady's long-term direction is to move beyond basic requirement classification towards deeper project scope intelligence.
 
-## 11. API Overview
+### 01 — Advanced Contradiction & Semantic Verification
 
-| Method | Endpoint | Auth | Purpose |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | Server & MongoDB health check |
-| `POST` | `/api/auth/register` | Public | Create user & set HTTP-only JWT cookie |
-| `POST` | `/api/auth/login` | Public | Authenticate user & set HTTP-only JWT cookie |
-| `POST` | `/api/auth/logout` | Public | Clear authentication cookie |
-| `GET` | `/api/auth/me` | Required | Retrieve authenticated user profile |
-| `POST` | `/api/projects` | Required | Create a project |
-| `GET` | `/api/projects` | Required | List user's projects (pagination, search, status filter) |
-| `GET` | `/api/projects/stats` | Required | Live DB project status counts |
-| `GET` | `/api/projects/:id` | Required | Get owned project by ID |
-| `PUT` | `/api/projects/:id` | Required | Update owned project |
-| `DELETE` | `/api/projects/:id` | Required | Delete owned project & cascade-delete analyses |
-| `POST` | `/api/projects/:projectId/analyses` | Required | Ingest request verbatim & extract candidates |
-| `GET` | `/api/projects/:projectId/analyses` | Required | List analyses for an owned project |
-| `GET` | `/api/analyses/:analysisId` | Required | Retrieve owned analysis + linked project |
-| `POST` | `/api/analyses/:analysisId/verify` | Required | Run evidence verification checks |
-| `POST` | `/api/analyses/:analysisId/classify` | Required | Run 3-status classification & ambiguity detection |
-| `POST` | `/api/analyses/:analysisId/coverage` | Required | Run context-aware project coverage checklist |
-| `POST` | `/api/analyses/:analysisId/questions` | Required | Generate prioritized clarification questions |
-| `GET` | `/api/analyses/:analysisId/questions` | Required | Retrieve saved clarification questions |
-| `PATCH` | `/api/analyses/:analysisId/questions/:questionId` | Required | Edit question text or status (`Pending`/`Answered`/`Skipped`) |
-| `POST` | `/api/analyses/:analysisId/brief` | Required | Generate/regenerate structured project brief |
-| `GET` | `/api/analyses/:analysisId/brief` | Required | Retrieve saved project brief |
-| `PATCH` | `/api/analyses/:analysisId/brief` | Required | Update editable brief sections & bump version |
+Identify potential conflicts, duplicate requirements, and logically inconsistent statements.
 
-## 12. Production Deployment
+**Goal:** Help prevent contradictory expectations from entering a project brief.
 
-### Backend — Render (`render.yaml`)
-1. Push your repository to GitHub and create a new **Web Service** on Render (or import `render.yaml`).
-2. Root directory: `server` | Build: `npm install && npm run build` | Start: `npm start` | Health check: `/api/health`.
-3. Set environment variables in Render:
-   - `NODE_ENV=production`
-   - `MONGODB_URI=<your-mongodb-atlas-uri>`
-   - `JWT_SECRET=<strong-random-secret>`
-   - `CLIENT_URL=https://<your-vercel-domain>`
-   - `COOKIE_SECURE=true`
-   - `COOKIE_SAME_SITE=none` *(required when frontend and backend are on different domains)*
+### 02 — Project-Type-Aware Coverage Intelligence
 
-### Frontend — Vercel (`client/vercel.json`)
-1. Import your GitHub repository in Vercel.
-2. Set **Root Directory** to `client`.
-3. Build Command: `npm run build` | Output Directory: `dist`.
-4. Set Environment Variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`.
-5. `client/vercel.json` handles SPA routing fallback (`/(.*) -> /index.html`).
+Introduce project-category-aware requirement coverage for areas such as:
 
-> **Cross-site cookie note:** Modern browsers (especially Safari) may block third-party cookies across different domains even with `SameSite=None; Secure`. For maximum compatibility, attach a custom subdomain on the same parent domain (e.g., `app.yourdomain.com` + `api.yourdomain.com`) or proxy `/api/*` through Vercel rewrites so cookies remain first-party.
+- Websites
+- E-commerce platforms
+- Mobile applications
 
-## 13. Security & Privacy Considerations
+**Goal:** Identify category-specific information gaps that generic requirement analysis may overlook.
 
-- Passwords hashed with `bcryptjs` (12 salt rounds); `password` field has `select: false`.
-- Signed JWT stored exclusively in HTTP-only cookies (never `localStorage`).
-- Ownership enforced server-side using `req.user.id` on every project, analysis, question, and brief endpoint.
-- Strict CORS origin allowlist with `credentials: true`.
-- Client-submitted text is treated strictly as untrusted data.
-- Malformed JSON, invalid ObjectIds, and validation errors return clean `400` responses without exposing stack traces.
+### 03 — Evidence Reliability & Human Review
 
-## 14. Troubleshooting
+Introduce evidence reliability scoring and a human review process.
 
-- **`database.status: "unconfigured"` on `/api/health`**: Ensure `server/.env` exists and `MONGODB_URI` is set.
-- **CORS errors in browser**: Confirm `CLIENT_URL` in `server/.env` matches your exact frontend origin (no trailing slash).
-- **401 errors after login**: Verify `VITE_API_BASE_URL` uses HTTPS in production and `COOKIE_SECURE=true` / `COOKIE_SAME_SITE=none`.
-- **MongoDB connection timeout**: Confirm your IP (or `0.0.0.0/0` for Render) is allowlisted in MongoDB Atlas Network Access.
+- Inspect supporting requirement evidence.
+- Highlight uncertain classifications.
+- Allow reviewers to examine analysis results.
+- Support review, correction, and approval.
 
-## 15. Known Limitations
+**Goal:** Make requirement intelligence more transparent, explainable, and reviewable.
 
-- Deterministic rule-based extraction/verification engines prioritize transparency and zero-key reliability over deep semantic paraphrasing.
-- Client bundle includes `jspdf` / `html2canvas` eagerly (~795 kB minified); dynamic import code-splitting can optimize initial load time.
-- Live cloud deployments require manual authorization on your MongoDB Atlas, Render, and Vercel accounts.
+<details>
+<summary><b>Explore the future roadmap</b></summary>
 
-## 16. Future Improvements
+| Development direction | Intended improvement |
+|---|---|
+| Semantic verification | Better contradiction identification |
+| Requirement coverage | Project-specific completeness |
+| Evidence reliability | More transparent analysis |
+| Human review | Greater control over uncertain results |
+| Improved intelligence | More dependable project scope understanding |
 
-- Optional LLM-assisted candidate extraction & wording refinement behind the existing authoritative exact-substring verification layer.
-- Team collaboration and shareable read-only client portals.
-- Client email/link submission directly for answering clarification questions.
-- Automated Playwright end-to-end tests and dynamic `import('jspdf')` code-splitting.
+These are planned enhancements, not claims that all capabilities are already implemented.
+
+</details>
+
+---
+
+# ◈ WHY BRIEFREADY?
+
+Traditional project discussions often begin with assumptions.
+
+BriefReady encourages a different approach.
+
+| Without structured scope clarity | With BriefReady |
+|---|---|
+| Vague expectations | Organized requirements |
+| Hidden information gaps | Visible missing information |
+| Ambiguous statements | Clarification questions |
+| Unstructured discussions | Structured project briefs |
+| Unverified assumptions | More transparent understanding |
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=rect&height=3&color=0:7C3AED,50:A78BFA,100:38BDF8" width="75%"/>
+
+### Clarity is not an optional step in development.
+
+### It is the foundation of successful development.
+
+</div>
+
+---
+
+# ◈ ABOUT THE DEVELOPER
+
+<div align="center">
+
+### Kavinesh M
+
+**Computer Science & Engineering**  
+Sri Eshwar College of Engineering
+
+Developer of BriefReady — Verified Scope Intelligence.
+
+Interested in building practical software solutions that combine full-stack engineering, intelligent systems, and real-world problem solving.
+
+<br/>
+
+[![GitHub](https://img.shields.io/badge/GitHub-Kavinesh2008-181717?style=for-the-badge&logo=github)](https://github.com/Kavinesh2008)
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/kavinesh-m-593ab7380/)
+
+[![Portfolio](https://img.shields.io/badge/Portfolio-Explore-7C3AED?style=for-the-badge&logo=vercel)](https://my-portfolio-dun-iota-45.vercel.app/)
+
+<br/>
+
+**Built with purpose. Designed for clarity.**
+
+<img src="https://capsule-render.vercel.app/api?type=waving&height=170&color=0:080D1F,35:312E81,70:6D28D9,100:A78BFA&section=footer" width="100%"/>
+
+### BRIEFREADY
+
+**From Vague Client Requests to Verified Project Clarity.**
+
+⭐ If you find this project interesting, consider starring the repository!
+
+</div>
